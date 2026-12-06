@@ -1,8 +1,5 @@
 package com.hypergryph.arknights.command;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
 import java.util.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -10,19 +7,12 @@ import org.apache.logging.log4j.Logger;
 public class CommandHandler implements ICommandManager{
         private static final Logger logger = LogManager.getLogger();
         private final Map<String,ICommand> commandMap = new HashMap<String,ICommand>();
-        private final Set<ICommand> commandSet = Sets.newHashSet();
+        private final Set<ICommand> commandSet = new HashSet<>();
         public CommandHandler(){
         }
 
     public List<ICommand> getPossibleCommands(ICommandSender sender) {
-            List<ICommand> list = Lists.newArrayList();
-            Iterator var3 = this.commandSet.iterator();
-
-            while(var3.hasNext()) {
-                ICommand icommand = (ICommand)var3.next();
-                list.add(icommand);
-            }
-            return list;
+        return new ArrayList<>(commandSet);
     }
 
     public ICommand registerCommand(ICommand command) {

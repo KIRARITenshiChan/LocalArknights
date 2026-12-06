@@ -40,3 +40,24 @@ _bili_cap/
 _bili_capture/
 *.har
 *.mflow
+
+### Local server configuration and output ###
+/config.json
+/LocalArknights_rootlocation/config.json
+logs/
+*.log
+*.log.gz
+/LocalArknights_rootlocation/*.err
+/LocalArknights_rootlocation/*.jar
+*.class
+/tools/out/
+
+### Local backups and captured player data ###
+*.bak
+*.bak_*
+backup_account_user_*/
+/responseFromHy.json
+/t_userdata.json
+/user.json
+/api_paths_raw.txt
+/LocalArknights_rootlocation/data/[ab].json

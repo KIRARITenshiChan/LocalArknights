@@ -30,6 +30,8 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import javax.servlet.http.HttpServletRequest;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.LocalDateTime;
@@ -44,7 +46,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ArknightsApplication {
     public static final Logger LOGGER = LogManager.getLogger();
     public static JdbcTemplate jdbcTemplate = null;
-    public static JSONObject serverConfig = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/config.json");
+    private static final Path CONFIG_FILE = Path.of(System.getProperty("arknights.config", "config.json")).toAbsolutePath();
+    public static JSONObject serverConfig = readConfig();
     public static boolean enableServer;
     public static JSONObject checkIn;
     public static JSONObject openServer;
@@ -91,10 +94,24 @@ public class ArknightsApplication {
     public static CommandManager ConsoleCommandManager;
     public static ICommandSender Sender;
 
-    public ArknightsApplication() {
+    private static JSONObject readConfig() {
+        if (!Files.isRegularFile(CONFIG_FILE)) {
+            throw new IllegalStateException("找不到配置文件 " + CONFIG_FILE
+                    + "，请在 LocalArknights_rootlocation 下复制 config.example.json 为 config.json 并填写数据库配置。");
+        }
+        return IOTools.ReadJsonFile(CONFIG_FILE.toString());
     }
 
     public static void main(String[] args) throws Exception {
+        JSONObject server = serverConfig.getJSONObject("server");
+        if (!StringUtils.hasText(server.getString("GMKey"))) {
+            server.put("GMKey", randomPwd.getRandomPwd(64));
+            if (!IOTools.SaveJsonFile(CONFIG_FILE.toString(), serverConfig)) {
+                throw new IllegalStateException("无法保存管理员密钥到 " + CONFIG_FILE);
+            }
+            LOGGER.info("已生成管理员密钥，请在本地配置文件中查看");
+        }
+
         String host = serverConfig.getJSONObject("database").getString("host");
         String port = serverConfig.getJSONObject("database").getString("port");
         String dbname = serverConfig.getJSONObject("database").getString("dbname");
@@ -107,41 +124,18 @@ public class ArknightsApplication {
         DataSource.setUsername(username);
         DataSource.setPassword(password);
         jdbcTemplate = new JdbcTemplate(DataSource);
+        String mysqlVersion = userDao.queryMysqlVersion();
+        if (Integer.parseInt(mysqlVersion.split("\\.", 2)[0]) < 8) {
+            throw new IllegalStateException("需要 MySQL 8.0 或更高版本，当前版本为 " + mysqlVersion);
+        }
+        LOGGER.info("数据库版本 {}", mysqlVersion);
+
         SpringApplication springApplication = new SpringApplication(new Class[]{ArknightsApplication.class});
         springApplication.setBannerMode(Banner.Mode.OFF);
         String[] disabledCommands = new String[]{"--server.port=" + serverConfig.getJSONObject("server").getString("https"), "--spring.profiles.active=default"};
         String[] fullArgs = StringUtils.concatenateStringArrays(args, disabledCommands);
         springApplication.run(fullArgs);
         reloadServerConfig();
-        String MysqlVersion = null;
-        LOGGER.info("检测数据库版本中...");
-
-        try {
-            MysqlVersion = userDao.queryMysqlVersion();
-        } catch (Exception var13) {
-            LOGGER.error("无法连接至Mysql数据库");
-            System.exit(0);
-        }
-
-        if (Integer.valueOf(MysqlVersion.substring(0, 1)) < 8) {
-            LOGGER.error("Mysql版本需要 >= 8.0");
-            LOGGER.error("请升级后重试");
-            System.exit(0);
-        }
-
-        LOGGER.info("数据库版本 " + MysqlVersion);
-        LOGGER.info("服务端版本 v0.5.1.5 Beta");
-        LOGGER.info("客户端版本1: CN Android 2.7.81");
-        LOGGER.info("客户端版本2: CN Windows 2.7.81:");
-        LOGGER.info("客户端版本3: Global Android 37.7.41");
-        LOGGER.info("构建时间 2026年10月19日 12:00:00");
-        if (serverConfig.getJSONObject("server").getString("GMKey") == null || serverConfig.getJSONObject("server").getString("GMKey").isEmpty()) {
-            serverConfig.getJSONObject("server").put("GMKey", randomPwd.getRandomPwd(64));
-            IOTools.SaveJsonFile(System.getProperty("user.dir") + "/config.json", serverConfig);
-            LOGGER.info("已随机生成新的管理员密钥");
-        }
-
-        LOGGER.info("管理员密钥 " + serverConfig.getJSONObject("server").getString("GMKey"));
         if (userDao.tableExists("account").isEmpty()) {
             userDao.insertTable();
             LOGGER.info("玩家数据库不存在，已生成");
@@ -173,7 +167,6 @@ public class ArknightsApplication {
         }
 
         getTimestamp();
-        LOGGER.info("服务端更新日志:");
         LOGGER.info("启动完成! 如果需要获取帮助,请输入 \"help\"");
         (new console()).start();
     }
@@ -572,7 +565,7 @@ public class ArknightsApplication {
     public static void reloadServerConfig() {
         long startTime = System.currentTimeMillis();
         LOGGER.info("载入服务器配置...");
-        serverConfig = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/config.json");
+        serverConfig = readConfig();
         enableServer = serverConfig.getJSONObject("server").getBooleanValue("enableServer");
         LOGGER.info("载入游戏数据...");
         ClassicGoodList = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/data/shop/ClassicGoodList.json");

@@ -45,10 +45,10 @@ public class prod {
         network.put("content", content.toJSONString());
         return network;
     }
-    @RequestMapping({"/official/Android/version"})
+    @RequestMapping({"/official/Android/version", "/b/Android/version"})
     public JSONObject AndroidVersion(HttpServletRequest request) {
         String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /config/prod/official/Android/version");
+        ArknightsApplication.LOGGER.info("[/" + clientIp + "] " + request.getRequestURI());
         return ArknightsApplication.serverConfig.getJSONObject("version").getJSONObject("Android");
     }
 
@@ -83,13 +83,6 @@ public class prod {
         copy.put("configs", com.hypergryph.arknights.core.function.resolveConfig
                 .expandConfigs(copy.getJSONObject("configs")));
         return copy;
-    }
-
-    @RequestMapping({"/b/Android/version"})
-    public JSONObject BAndroidVersion(HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /config/prod/b/Android/version");
-        return ArknightsApplication.serverConfig.getJSONObject("version").getJSONObject("android");
     }
 
     @RequestMapping({"/announce_meta/Android/preannouncement.meta.json"})

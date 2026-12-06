@@ -1,13 +1,13 @@
 {
     "server": {
         "url": "http://127.0.0.1",
-        "ip": "10.100.193.62",
+        "ip": "127.0.0.1",
         "http": 10029,
         "https": 36650,
         "captcha": false,
         "enableServer": true,
         "closeMessage": "服务器目前暂未开放",
-        "GMKey": "JG!@~%/M!Db#!%!!b$!80R$Ak/~/#0~1075nQA863iSZ3kH1%T#7#NR472~@/!14",
+        "GMKey": "",
         "autochess": {
             "room": 6001,
             "multiServer": 6101
@@ -21,17 +21,17 @@
         "time": 3
     },
     "database": {
-        "host": "10.60.116.201",
+        "host": "127.0.0.1",
         "port": 3306,
         "dbname": "arknights",
         "user": "ark",
-        "password": "Passwd",
+        "password": "",
         "extra": "useSSL=false&useUnicode=true&characterEncoding=utf-8&autoReconnect=true&allowMultiQueries=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
     },
     "yostar": {
         "mailer": {
             "enable": false,
-            "account": "example@qq.com",
+            "account": "",
             "password": "",
             "smtp": "smtp.qq.com",
             "smtp_port": 465
