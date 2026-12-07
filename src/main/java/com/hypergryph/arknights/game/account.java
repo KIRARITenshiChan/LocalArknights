@@ -352,7 +352,7 @@ public class account {
             result.put("playerDataDelta", playerDataDelta);
             result.put("result", 0);
         result.put("ts", ts);
-            result.put("user", UserSyncData);
+            result.put("user", SyncDataCompatibility.forResponse(UserSyncData, ts));
             LOGGER.info("用户数据同步成功, UID: " + uid);
             return result;
         }
