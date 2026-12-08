@@ -7,15 +7,27 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /** Opt-in projections for /account/syncData only. Never pass the result to the DAO. */
-final class SyncDataCompatibility {
+public final class SyncDataCompatibility {
     private static final Logger LOG = LogManager.getLogger();
 
     private SyncDataCompatibility() {}
 
+    /** 启动时打印开关状态：系统属性拼写错误会让开关静默失效，排查时很难发现。 */
+    public static void logFlags() {
+        boolean fixVoice = Boolean.getBoolean("localak.sync.fixVoice");
+        boolean compact = Boolean.getBoolean("localak.sync.compact");
+        if (fixVoice || compact) {
+            LOG.info("[sync-compat] fixVoice={} compact={}", fixVoice, compact);
+        } else {
+            LOG.info("[sync-compat] 未启用（-Dlocalak.sync.fixVoice / -Dlocalak.sync.compact 都是 false）");
+        }
+    }
+
     static JSONObject forResponse(JSONObject user, long now) {
         JSONObject view = user;
         if (Boolean.getBoolean("localak.sync.fixVoice")) {
-            view = normalizeVoices(view, ArknightsApplication.charwordTable.getJSONObject("charDefaultTypeDict"));
+            JSONObject charword = ArknightsApplication.charwordTable;
+            view = normalizeVoices(view, charword == null ? null : charword.getJSONObject("charDefaultTypeDict"));
         }
         if (Boolean.getBoolean("localak.sync.compact")) {
             view = compactMissions(view, ArknightsApplication.DefaultSyncData, activity.activityTable(), now);

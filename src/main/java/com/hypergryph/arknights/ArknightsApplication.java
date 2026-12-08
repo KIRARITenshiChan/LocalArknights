@@ -168,6 +168,7 @@ public class ArknightsApplication {
 
         getTimestamp();
         LOGGER.info("启动完成! 如果需要获取帮助,请输入 \"help\"");
+        com.hypergryph.arknights.game.SyncDataCompatibility.logFlags();
         (new console()).start();
     }
 

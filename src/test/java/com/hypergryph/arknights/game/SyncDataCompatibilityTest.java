@@ -1,6 +1,7 @@
 package com.hypergryph.arknights.game;
 
 import com.alibaba.fastjson.JSONObject;
+import com.hypergryph.arknights.ArknightsApplication;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -47,6 +48,41 @@ class SyncDataCompatibilityTest {
 
     private static JSONObject missions(JSONObject user) {
         return user.getJSONObject("mission").getJSONObject("missions").getJSONObject("ACTIVITY");
+    }
+
+    @Test
+    void keepsPermanentActivitiesWithoutEndTime() {
+        JSONObject user = JSONObject.parseObject("""
+            {"mission":{"missions":{"ACTIVITY":{"permanent":{"state":2,"progress":[{"value":0}]}}}}}
+            """);
+        JSONObject template = JSONObject.parseObject(user.toJSONString());
+        JSONObject table = JSONObject.parseObject("""
+            {"basicInfo":{"permanent":{"endTime":0,"rewardEndTime":0}},
+             "missionData":[{"id":"permanent","type":"ACTIVITY","missionGroup":"permanent"}]}
+            """);
+        assertSame(user, SyncDataCompatibility.compactMissions(user, template, table, 100L));
+        assertTrue(missions(user).containsKey("permanent"));
+    }
+
+    @Test
+    void fixVoiceDegradesWhenCharwordTableIsMissing() {
+        String previousFlag = System.getProperty("localak.sync.fixVoice");
+        JSONObject previousTable = ArknightsApplication.charwordTable;
+        System.setProperty("localak.sync.fixVoice", "true");
+        try {
+            ArknightsApplication.charwordTable = null;
+            JSONObject user = JSONObject.parseObject("""
+                {"troop":{"chars":{"1":{"charId":"a","voiceLan":null}}}}
+                """);
+            assertSame(user, SyncDataCompatibility.forResponse(user, 0L));
+        } finally {
+            ArknightsApplication.charwordTable = previousTable;
+            if (previousFlag == null) {
+                System.clearProperty("localak.sync.fixVoice");
+            } else {
+                System.setProperty("localak.sync.fixVoice", previousFlag);
+            }
+        }
     }
 
     @Test
