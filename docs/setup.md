@@ -40,6 +40,7 @@ GRANT ALL PRIVILEGES ON arknights.* TO 'ark'@'localhost';
 | `server.GMKey` | 留空时自动生成并保存到本地配置，运行目录需可写。 |
 | `yostar.mailer` | 国际服邮件配置，默认关闭。仅在需要时填写 SMTP 账号和授权码。 |
 | `battle`、`pay`、`timer` | 控制掉落倍率、战斗调试、模拟支付和服务器时间。模板中的 `battle.debug` 默认开启。 |
+| `pay.cashDoubleCount` | 模拟购买源石时，默认的 `false` 按 `diamondNum + plusNum` 发放，`true` 每次均按 `doubleCount` 发放。两种模式都不区分首购与复购，发放数量可能和页面标注不同。 |
 | `campaign`、`basement`、`building`、`rogue` | 剿灭轮换、基建生产与订单速度、集成战略选项和载具设置。 |
 
 配置中的本机地址用于生成客户端访问地址。部分监听器可能绑定所有网卡，请通过防火墙限制外部访问。

@@ -96,6 +96,10 @@ public final class GPGoodGrant {
     }
 
     public static JSONArray grant(JSONObject userData, JSONObject good, long uid, JSONObject modified) {
+        return grant(userData, good, uid, modified, new JSONArray());
+    }
+
+    public static JSONArray grant(JSONObject userData, JSONObject good, long uid, JSONObject modified, JSONArray daily) {
         String goodId = good == null ? null : good.getString("goodId");
         JSONArray items = good == null ? null : good.getJSONArray("items");
         JSONArray echo = items == null ? new JSONArray() : JSONObject.parseArray(items.toJSONString());
@@ -144,7 +148,7 @@ public final class GPGoodGrant {
             ShopPurchase.mergeNode(modified, "status",
                     MonthlyCard.planStatusDelta(userData, cardId, nowTs));
             long newEnd = MonthlyCard.activate(userData, nowTs);
-            MonthlyCard.grantDailyBonus(userData, cardId);
+            daily.addAll(MonthlyCard.grantDailyBonus(userData, cardId));
             ArknightsApplication.LOGGER.info("[shop] uid={} 购买月卡 {}，到期 {}（剩余 {} 天）",
                     uid, goodId, newEnd, MonthlyCard.remainingDays(userData, nowTs));
         }

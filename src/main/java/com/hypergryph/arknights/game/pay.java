@@ -88,7 +88,7 @@ public class pay {
         result.put("orderId", orderId);
         String ext_string = JSON.toJSONString(extension);
         result.put("extension", ext_string);
-        result.put("alertMinor", 0);
+        result.put("alertMinor", false);
         orderIdDao.UpdateTable(secret, orderId, goodId, storeId, price, pName, 0, create_time);
         return result;
     }
@@ -132,13 +132,34 @@ public class pay {
     @PostMapping("/confirmOrder")
     public JSONObject confirmOrder(@RequestHeader("secret") String secret, @RequestBody JSONObject body) {
         String id = body.getString("orderId");
-        if (id == null || !id.matches(orderIdDao.LOCAL_PREFIX + "[0-9]{16}")) return reply(1);
-        return settle(secret, id);
+        if (id == null || !id.matches(orderIdDao.LOCAL_PREFIX + "[0-9]{16}")) {
+            ArknightsApplication.LOGGER.warn("[pay] confirmOrder rejected: invalid local order id");
+            return reply(1);
+        }
+        JSONObject result = settle(secret, id);
+        ArknightsApplication.LOGGER.info("[pay] confirmOrder result={} shopType={} quantity={}",
+                result.get("result"), result.get("shopType"), result.get("quantity"));
+        return result;
     }
 
     @PostMapping("/pollUnconfirmedOrders")
     public JSONObject pollUnconfirmedOrders(@RequestHeader("secret") String secret) {
-        return settle(secret, null);
+        if (account(secret) == null) return reply(1);
+        List<String> ids = orderIdDao.pending(secret);
+        if (!ids.isEmpty()) ArknightsApplication.LOGGER.info("[pay] pollUnconfirmedOrders pending={}", ids.size());
+        return pendingOrders(ids);
+    }
+
+    // A poll can be retried or dropped. Only confirmOrder (or login recovery) may consume an order.
+    static JSONObject pendingOrders(List<String> ids) {
+        JSONObject result = reply(0);
+        for (String id : ids) {
+            JSONObject info = new JSONObject(true);
+            info.put("id", id);
+            info.put("type", 0); // UnconfirmedOrderSourceType.UNREDEEMED
+            result.getJSONArray("orderList").add(info);
+        }
+        return result;
     }
 
     // Claim and save in the same database transaction. Retried confirmations are read-only.
@@ -149,86 +170,72 @@ public class pay {
             Account account = account(secret);
             if (account == null) return reply(1);
             List<String> ids = requested == null ? orderIdDao.pending(secret) : List.of(requested);
-            JSONObject result = orderReply();
-            JSONObject modified = result.getJSONObject("playerDataDelta").getJSONObject("modified");
+            JSONObject result = reply(0);
             if (ids.isEmpty()) return result;
-
             String json = ArknightsApplication.jdbcTemplate.queryForObject(
                     "SELECT `user` FROM account WHERE uid=? AND secret=? AND ban=0 FOR UPDATE",
                     String.class, account.getUid(), secret);
             JSONObject user = JSON.parseObject(json);
+            boolean changed = false;
             for (String id : ids) {
                 JSONObject order = orderIdDao.queryAllByOrderId(id);
-                if (order == null || !secret.equals(order.getString("secret"))) return reply(1);
-                String goodId = order.getString("good_id");
-                if (order.getIntValue("times") == orderIdDao.CLAIMED) {
-                    if (requested == null) continue;
-                    result.put("goodId", goodId);
-                    JSONObject saved = orderIdDao.receipt(id);
-                    // An older build may have delivered this order without storing a receipt.
-                    if (saved != null) {
-                        result.getJSONObject("receiveItems").put("items", saved.getJSONArray("items"));
-                        restoreCurrentValues(modified, user, saved.getJSONObject("fields"));
-                    }
-                    return result;
-                }
-                if (order.getIntValue("times") != orderIdDao.READY) return reply(1);
-                if (!available(user, goodId, order.getIntValue("store_id"))) {
+                if (order == null || !secret.equals(order.getString("secret"))) {
                     if (requested != null) return reply(1);
                     continue;
                 }
-                if (!orderIdDao.claim(secret, id)) continue;
+                String goodId = order.getString("good_id");
+                if (order.getIntValue("times") == orderIdDao.CLAIMED) {
+                    if (requested == null) continue;
+                    JSONObject saved = orderIdDao.receipt(id);
+                    // Never re-grant an older build's order that has no stored receipt.
+                    if (saved == null) return confirmation(order, new JSONArray(), new JSONArray(), new JSONObject());
+                    JSONObject modified = new JSONObject(true);
+                    restoreCurrentValues(modified, user, saved.getJSONObject("fields"));
+                    return confirmation(order, saved.getJSONArray("items"), saved.getJSONArray("checkInItems"), modified);
+                }
+                if (order.getIntValue("times") != orderIdDao.READY ||
+                        !available(user, goodId, order.getIntValue("store_id")) || !orderIdDao.claim(secret, id)) {
+                    if (requested != null) return reply(1);
+                    continue;
+                }
                 JSONObject changes = new JSONObject(true);
                 JSONObject cash = getCashGood(goodId);
+                JSONArray daily = new JSONArray();
                 JSONArray granted;
                 if (cash != null) {
                     granted = new JSONArray();
                     grantCash(user, goodId, cash, changes, granted);
                 } else {
-                    granted = GPGoodGrant.grant(user, MonthlyCard.findGood(goodId), account.getUid(), changes);
+                    granted = GPGoodGrant.grant(user, MonthlyCard.findGood(goodId), account.getUid(), changes, daily);
                 }
-                orderIdDao.saveReceipt(id, makeReceipt(granted, changes));
-                for (String node : changes.keySet()) {
-                    ShopPurchase.mergeNode(modified, node, changes.getJSONObject(node));
-                }
-                appendOrder(result, order, granted);
+                JSONObject receipt = makeReceipt(granted, changes);
+                receipt.put("checkInItems", daily);
+                orderIdDao.saveReceipt(id, receipt);
+                changed = true;
+                if (requested != null) result = confirmation(order, granted, daily, changes);
             }
-            if (!result.getJSONArray("orderIdList").isEmpty()) {
-                if (userDao.setUserData(account.getUid(), user) != 1)
-                    throw new IllegalStateException("Failed to persist local order");
-            }
+            if (changed && userDao.setUserData(account.getUid(), user) != 1)
+                throw new IllegalStateException("Failed to persist local order");
             return result;
         });
     }
 
-    static JSONObject orderReply() {
+    static JSONObject confirmation(JSONObject order, JSONArray items, JSONArray daily, JSONObject changes) {
         JSONObject result = reply(0);
-        JSONObject received = new JSONObject(true);
-        received.put("items", new JSONArray());
-        result.put("receiveItems", received);
+        String goodId = order.getString("good_id");
+        result.put("goodId", goodId);
+        result.put("quantity", 1);
+        result.put("displayName", order.getString("product_name"));
+        result.put("shopType", goodId.startsWith("CS_") ? 0 : 2); // PayConfirmOrderShopType.CASH / GP
+        JSONObject goods = new JSONObject(true);
+        goods.put("items", items);
+        goods.put("checkInItems", daily == null ? new JSONArray() : daily);
+        result.put("receiveItems", goods);
+        result.getJSONObject("playerDataDelta").put("modified", changes);
         return result;
     }
 
-    // The PC client reads orderList as UnconfirmedOrderInfo[], not as string[].
-    static void appendOrder(JSONObject result, JSONObject order, JSONArray granted) {
-        String id = order.getString("order_id");
-        String goodId = order.getString("good_id");
-        JSONObject info = new JSONObject(true);
-        info.put("orderId", id);
-        info.put("goodId", goodId);
-        info.put("storeId", order.getIntValue("store_id"));
-        JSONObject received = new JSONObject(true);
-        // Separate the per-order items from the combined list to avoid Fastjson $ref values.
-        received.put("items", JSON.parseArray(granted.toJSONString()));
-        info.put("receiveItems", received);
-        result.getJSONArray("orderList").add(info);
-        result.getJSONArray("orderIdList").add(id);
-        result.put("goodId", goodId);
-        result.getJSONObject("receiveItems").getJSONArray("items").addAll(granted);
-    }
-
-    // Keep only reward details and changed field names. A confirm after poll must
-    // return current balances, even if another order was settled in between.
+    // Keep only reward details and changed field names. A retry must use current balances.
     static JSONObject makeReceipt(JSONArray granted, JSONObject modified) {
         JSONObject receipt = new JSONObject(true);
         JSONObject fields = new JSONObject(true);

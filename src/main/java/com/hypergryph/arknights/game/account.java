@@ -142,7 +142,7 @@ public class account {
         //String secret = ArknightsApplication.getSecretByIP(clientIp);
         long uid = userDao.queryUidBySecret(secret);
         if (checkAccount(secret)) {
-            // Recover a completed local order if the client disconnected before polling.
+            // Recover a completed local order if the client disconnected before confirmation.
             try {
                 if (!com.hypergryph.arknights.core.dao.orderIdDao.pending(secret).isEmpty()) pay.settle(secret, null);
             } catch (RuntimeException ex) {

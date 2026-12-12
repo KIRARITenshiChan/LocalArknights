@@ -11,33 +11,41 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PaymentReplyTest {
-    @Test void pollSerializesOrderObjectsAndKeepsEachRewardSeparate() {
-        JSONObject result = pay.orderReply();
-        for (int i = 1; i <= 2; i++) {
-            JSONObject order = new JSONObject();
-            order.put("order_id", "97000000000000000" + i);
-            order.put("good_id", "good" + i);
-            order.put("store_id", 100 + i);
-            order.put("secret", "private");
-            pay.appendOrder(result, order, JSON.parseArray("[{\"id\":\"4002\",\"count\":" + i + "}]"));
-        }
-        String json = result.toJSONString();
-        assertFalse(json.contains("$ref"));
-        assertFalse(json.contains("private"));
-        JSONObject body = JSON.parseObject(json);
-        assertEquals(List.of("970000000000000001", "970000000000000002"), body.getJSONArray("orderIdList"));
+    @Test void pollOnlyAdvertisesIdentifiersReadByTheClient() {
+        var ids = List.of("970000000000000001", "970000000000000002");
+        var body = JSON.parseObject(pay.pendingOrders(ids).toJSONString());
         JSONArray orders = body.getJSONArray("orderList");
-        assertEquals(2, orders.size());
-        for (int i = 0; i < 2; i++) {
-            JSONObject order = assertInstanceOf(JSONObject.class, orders.get(i));
-            assertEquals(body.getJSONArray("orderIdList").get(i), order.get("orderId"));
-            assertEquals("good" + (i + 1), order.get("goodId"));
-            assertEquals(101 + i, order.get("storeId"));
-            JSONArray items = order.getJSONObject("receiveItems").getJSONArray("items");
-            assertEquals(1, items.size());
-            assertEquals(i + 1, items.getJSONObject(0).get("count"));
+        assertEquals(ids.size(), orders.size());
+        for (int i = 0; i < orders.size(); i++) {
+            var order = assertInstanceOf(JSONObject.class, orders.get(i));
+            assertEquals(Set.of("id", "type"), order.keySet());
+            assertEquals(ids.get(i), order.get("id"));
+            assertEquals(0, order.get("type"));
         }
-        assertEquals(2, body.getJSONObject("receiveItems").getJSONArray("items").size());
+        assertFalse(body.containsKey("receiveItems"));
+        assertTrue(body.getJSONObject("playerDataDelta").getJSONObject("modified").isEmpty());
+        assertTrue(pay.pendingOrders(List.of()).getJSONArray("orderList").isEmpty());
+    }
+
+    @Test void confirmationDescribesOnePurchaseAndKeepsDailyItemsSeparate() {
+        for (String id : List.of("CS_1_r7", "GP_mCard_1")) {
+            var order = new JSONObject();
+            order.put("good_id", id);
+            order.put("product_name", "Local");
+            order.put("secret", "private");
+            var items = JSON.parseArray("[{\"id\":\"4002\",\"count\":1}]");
+            var daily = id.startsWith("GP_") ? JSON.parseArray("[{\"id\":\"4003\",\"count\":200}]") : null;
+            var body = JSON.parseObject(pay.confirmation(order, items, daily, new JSONObject()).toJSONString());
+            assertEquals(0, body.get("result"));
+            assertEquals(id, body.get("goodId"));
+            assertEquals("Local", body.get("displayName"));
+            assertEquals(1, body.get("quantity"));
+            assertEquals(id.startsWith("GP_") ? 2 : 0, body.get("shopType"));
+            assertEquals(items, body.getJSONObject("receiveItems").get("items"));
+            assertEquals(daily == null ? new JSONArray() : daily, body.getJSONObject("receiveItems").get("checkInItems"));
+            assertFalse(body.toJSONString().contains("private"));
+            assertFalse(body.toJSONString().contains("$ref"));
+        }
     }
 
     @Test void repeatedConfirmationUsesLiveBalancesAndNeverRestoresSpentItems() {
