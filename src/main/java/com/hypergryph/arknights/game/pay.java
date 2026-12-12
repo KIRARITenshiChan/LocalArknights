@@ -6,56 +6,80 @@ import com.alibaba.fastjson.JSONArray;
 import com.hypergryph.arknights.ArknightsApplication;
 import com.hypergryph.arknights.core.dao.orderIdDao;
 import com.hypergryph.arknights.core.dao.userDao;
-import com.hypergryph.arknights.core.file.IOTools;
 import com.hypergryph.arknights.core.pojo.Account;
-import org.springframework.boot.logging.LoggerGroup;
+import com.hypergryph.arknights.core.monthlycard.MonthlyCard;
+import com.hypergryph.arknights.core.shop.GPGoodGrant;
+import com.hypergryph.arknights.core.shop.ShopPurchase;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-
-import static com.hypergryph.arknights.core.monthlycard.MonthlyCard.*;
-import static com.hypergryph.arknights.core.work.checkAccount.checkAccount;
 import static com.hypergryph.arknights.core.work.getProduct.*;
-import static com.hypergryph.arknights.core.work.processArray.handleModifiedBuild;
-import static com.hypergryph.arknights.core.work.processArray.handleUserDataChange;
 
+/** Local-only test orders. No payment processor, callback, or external QR destination. */
 @RestController
-@RequestMapping({"/pay"})
+@RequestMapping("/pay")
 public class pay {
+    private static final SecureRandom RNG = new SecureRandom();
 
-    @PostMapping(value = "/createOrder",
-            produces = "application/json;charset=UTF-8")
-    public JSONObject createOrder(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /pay/createOrder");
-        ArknightsApplication.LOGGER.info("Received JSON: " + JsonBody.toJSONString());
-        String check_orderId = orderIdDao.queryOrderIdBtSecret(secret);
-        if (check_orderId != null) {
-            orderIdDao.DelTable(check_orderId);
+    private static JSONObject reply(int code) {
+        JSONObject result = new JSONObject(true);
+        result.put("result", code);
+        JSONObject delta = new JSONObject(true);
+        delta.put("modified", new JSONObject(true));
+        delta.put("deleted", new JSONObject(true));
+        result.put("playerDataDelta", delta);
+        result.put("pushMessage", new JSONArray());
+        result.put("orderIdList", new JSONArray());
+        result.put("orderList", new JSONArray());
+        return result;
+    }
+
+    private static Account account(String secret) {
+        if (secret == null || secret.isBlank() || !ArknightsApplication.enableServer) return null;
+        List<Account> accounts = userDao.queryAccountBySecret(secret);
+        return accounts.size() == 1 && accounts.get(0).getBan() != 1L ? accounts.get(0) : null;
+    }
+
+    private static boolean available(JSONObject user, String id, int store) {
+        JSONObject product = getProduct(store);
+        if (product == null || id == null || !id.equals(product.getString("product_id"))) return false;
+        if (getCashGood(id) != null) return true;
+        JSONObject gp = MonthlyCard.findGood(id);
+        if (gp == null || (!MonthlyCard.isMonthlyCard(gp) && (gp.getJSONArray("items") == null
+                || gp.getJSONArray("items").isEmpty()))) return false;
+        JSONArray items = gp.getJSONArray("items");
+        for (int i = 0; items != null && i < items.size(); i++) {
+            if (!GPGoodGrant.supports(items.getJSONObject(i).getString("type"))) return false;
         }
-        String phone = userDao.queryPhoneBySecret(secret);
-        String GoodId = JsonBody.getString("goodId");
-        int storeId = JsonBody.getInteger("storeId");
+        String[] path = ShopPurchase.gpShopPath(id);
+        return path == null || ShopPurchase.checkAvailCount(gp, user, path, id, 1) == null;
+    }
+
+    @PostMapping("/createOrder")
+    public JSONObject createOrder(@RequestHeader("secret") String secret, @RequestBody JSONObject body) {
+        Account account = account(secret);
+        String goodId = body.getString("goodId");
+        int storeId = body.getIntValue("storeId");
+        if (account == null || !available(JSON.parseObject(account.getUser()), goodId, storeId)) return reply(1);
         JSONObject product = getProduct(storeId);
-        JSONObject result = new JSONObject();
+        String orderId = orderIdDao.LOCAL_PREFIX + String.format(java.util.Locale.ROOT, "%016d",
+                RNG.nextLong(10_000_000_000_000_000L));
+        JSONObject result = reply(0);
         JSONObject extension = new JSONObject();
-        String orderId = ArknightsApplication.getTimestamp() + phone;
-        int price = product.getInteger("price");
-        String pName = product.getString("name");
-        String pDes = product.getString("desc");
-        long uid = userDao.queryUidBySecret(secret);
+        int price = product.getIntValue("price");
+        String pName = "【本地模拟】" + product.getString("name");
         long create_time = ArknightsApplication.getTimestamp();
         extension.put("appCode", "7318def77669979d");
         extension.put("amount", price);
         extension.put("productName", pName);
         JSONObject ext2 = new JSONObject();
-        ext2.put("appStoreProductId", GoodId);
-        ext2.put("harmonyProductId", GoodId);
-        extension.put("uid", uid);
+        ext2.put("appStoreProductId", goodId);
+        ext2.put("harmonyProductId", goodId);
+        extension.put("uid", account.getUid());
         extension.put("outOrderId", orderId);
         extension.put("ts", create_time);
         ext2.put("platform", 2);
@@ -64,24 +88,20 @@ public class pay {
         result.put("orderId", orderId);
         String ext_string = JSON.toJSONString(extension);
         result.put("extension", ext_string);
-        result.put("result", 0);
         result.put("alertMinor", 0);
-        JSONObject playerDataDelta = new JSONObject();
-        playerDataDelta.put("modified", new JSONObject());
-        playerDataDelta.put("deleted", new JSONObject());
-        result.put("playerDataDelta", playerDataDelta);
-        int times = 0;
-        orderIdDao.UpdateTable(secret, orderId, GoodId, storeId, price, pName, times, create_time);
+        orderIdDao.UpdateTable(secret, orderId, goodId, storeId, price, pName, 0, create_time);
         return result;
-    };
+    }
 
     @GetMapping("/order/v1/state")
-    public JSONObject getOrderState(@RequestParam("orderId") String orderId, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /pay/order/v1/state");
+    public JSONObject getOrderState(@RequestParam("orderId") String orderId) {
         JSONObject result = new JSONObject();
         JSONObject data = new JSONObject();
+        if (!orderId.matches(orderIdDao.LOCAL_PREFIX + "[0-9]{16}")) return reply(1);
+        int wait = Math.max(0, ArknightsApplication.serverConfig.getJSONObject("pay").getIntValue("time"));
+        orderIdDao.poll(orderId, wait);
         JSONObject product = orderIdDao.queryAllByOrderId(orderId);
+        if (product == null) return reply(1);
         long createTime = product.getLong("create_at");
         String productName  = product.getString("product_name");
         int amount = product.getInteger("price");
@@ -95,209 +115,159 @@ public class pay {
         data.put("pc", 1);
         result.put("data", data);
         result.put("type", "A");
-        int time = ArknightsApplication.serverConfig.getJSONObject("pay").getInteger("time");
-        if (orderIdDao.checkTimes(orderId) < time) {
-            result.put("status", 101);
-            result.put("msg", "未支付");
-            orderIdDao.updateTimes(orderId);
-            return result;
-        }
-        result.put("status", 0);
-        result.put("msg", "已支付已回调");
+        boolean ready = product.getIntValue("times") < 0;
+        result.put("status", ready ? 0 : 101);
+        result.put("msg", ready ? "本地模拟完成" : "本地模拟中");
         return result;
     }
 
-    @PostMapping(
-            value = "/confirmOrder",
-            produces = "application/json;charset=UTF-8"
-    )
-    public JSONObject confirmOrder(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /pay/confirmOrder");
-        ArknightsApplication.LOGGER.info("Received JSON: " + JsonBody.toJSONString());
-        if(checkAccount(secret)) {
-            String orderId = JsonBody.getString("orderId");
-            JSONObject result = new JSONObject();
-            int storeId = orderIdDao.queryStoreIdBtSecret(secret);
-            long uid = userDao.queryUidBySecret(secret);
-            JSONObject product = getProduct(storeId);
-            String product_id = product.getString("product_id");
-            int productType = ArknightsApplication.resolveGoodType(product_id);
-            String GoodId = orderIdDao.queryGoodIdByOrderId(orderId);
-            List<Account> Accounts = userDao.queryAccountBySecret(secret);
-            Account account = Accounts.get(0);
-            JSONObject user = JSON.parseObject(account.getUser());
-            JSONObject status = user.getJSONObject("status");
-            JSONObject playerDataDelta = new JSONObject();
-            JSONObject modified = new JSONObject();
-            playerDataDelta.put("deleted", new JSONObject());
-            result.put("goodId", GoodId);
-            JSONObject receiveItems = new JSONObject();
-            result.put("result", 0);
-            if (productType == 0) {
-                if (ArknightsApplication.serverConfig.getJSONObject("pay").getBooleanValue("cashDoubleCount")) {
-                    JSONObject cash = getCashGood(product_id);
-                    int amount = cash.getInteger("doubleCount");
-                    int android = status.getInteger("androidDiamond");
-                    int ios = status.getInteger("iosDiamond");
-                    status.put("androidDiamond", android + amount);
-                    status.put("iosDiamond", ios + amount);
-                    user.put("status", status);
-                    userDao.setUserData(account.getUid(), user);
-                    modified.put("status", status);
-                    playerDataDelta.put("modified", modified);
-                    result.put("playerDataDelta", playerDataDelta);
-                    JSONArray items = new JSONArray();
-                    JSONObject receiveItem = new JSONObject();
-                    receiveItem.put("id", 4002);
-                    receiveItem.put("count", amount);
-                    receiveItem.put("type", "DIAMOND");
-                    items.add(receiveItem);
-                    receiveItems.put("items", items);
-                    result.put("receiveItems", receiveItems);
-                    orderIdDao.DelTable(orderId);
-                    return result;
-                } else {
-                    JSONObject cash = getCashGood(product_id);
-                    int first = cash.getInteger("diamondNum");
-                    int plusAmount = cash.getInteger("plusNum");
-                    int amount = first + plusAmount;
-                    int android = status.getInteger("androidDiamond");
-                    int ios = status.getInteger("iosDiamond");
-                    status.put("androidDiamond", android + amount);
-                    status.put("iosDiamond", ios + amount);
-                    user.put("status", status);
-                    userDao.setUserData(account.getUid(), user);
-                    modified.put("status", status);
-                    playerDataDelta.put("modified", modified);
-                    result.put("playerDataDelta", playerDataDelta);
-                    JSONObject receiveItem = new JSONObject();
-                    JSONArray items = new JSONArray();
-                    receiveItem.put("id", 4002);
-                    receiveItem.put("count", amount);
-                    receiveItem.put("type", "DIAMOND");
-                    items.add(receiveItem);
-                    receiveItems.put("items", items);
-                    result.put("receiveItems", receiveItems);
-                    JSONArray orderIdList = new JSONArray();
-                    orderIdList.add(orderIdDao.queryAllBySecret(secret).getString("order_id"));
-                    result.put("orderIdList", orderIdList);
-                    orderIdDao.DelTable(orderId);
-                    return result;
-                }
-            }
-            if (productType == 1) {
-                JSONObject good = com.hypergryph.arknights.core.monthlycard.MonthlyCard
-                        .findGood(product_id);
-                if (good == null) {
-                    ArknightsApplication.LOGGER.warn("[pay] confirmOrder: 找不到商品 {}", product_id);
-                    return new JSONObject();
-                }
+    @PostMapping("/getUnconfirmedOrderIdList")
+    public JSONObject pending(@RequestHeader("secret") String secret) {
+        if (account(secret) == null) return reply(1);
+        JSONObject result = reply(0);
+        result.getJSONArray("orderIdList").addAll(orderIdDao.pending(secret));
+        return result;
+    }
 
-                String[] gpPath = com.hypergryph.arknights.core.shop.ShopPurchase.gpShopPath(product_id);
-                if (gpPath != null) {
-                    String soldOut = com.hypergryph.arknights.core.shop.ShopPurchase
-                            .checkAvailCount(good, user, gpPath, product_id, 1);
-                    if (soldOut != null) {
-                        ArknightsApplication.LOGGER.warn("[pay] confirmOrder: {}", soldOut);
-                        orderIdDao.DelTable(orderId);
-                        result.put("result", 1);
-                        result.put("error", soldOut);
-                        return result;
+    @PostMapping("/confirmOrder")
+    public JSONObject confirmOrder(@RequestHeader("secret") String secret, @RequestBody JSONObject body) {
+        String id = body.getString("orderId");
+        if (id == null || !id.matches(orderIdDao.LOCAL_PREFIX + "[0-9]{16}")) return reply(1);
+        return settle(secret, id);
+    }
+
+    @PostMapping("/pollUnconfirmedOrders")
+    public JSONObject pollUnconfirmedOrders(@RequestHeader("secret") String secret) {
+        return settle(secret, null);
+    }
+
+    // Claim and save in the same database transaction. Retried confirmations are read-only.
+    static JSONObject settle(String secret, String requested) {
+        TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(
+                ArknightsApplication.jdbcTemplate.getDataSource()));
+        return tx.execute(transaction -> {
+            Account account = account(secret);
+            if (account == null) return reply(1);
+            List<String> ids = requested == null ? orderIdDao.pending(secret) : List.of(requested);
+            JSONObject result = orderReply();
+            JSONObject modified = result.getJSONObject("playerDataDelta").getJSONObject("modified");
+            if (ids.isEmpty()) return result;
+
+            String json = ArknightsApplication.jdbcTemplate.queryForObject(
+                    "SELECT `user` FROM account WHERE uid=? AND secret=? AND ban=0 FOR UPDATE",
+                    String.class, account.getUid(), secret);
+            JSONObject user = JSON.parseObject(json);
+            for (String id : ids) {
+                JSONObject order = orderIdDao.queryAllByOrderId(id);
+                if (order == null || !secret.equals(order.getString("secret"))) return reply(1);
+                String goodId = order.getString("good_id");
+                if (order.getIntValue("times") == orderIdDao.CLAIMED) {
+                    if (requested == null) continue;
+                    result.put("goodId", goodId);
+                    JSONObject saved = orderIdDao.receipt(id);
+                    // An older build may have delivered this order without storing a receipt.
+                    if (saved != null) {
+                        result.getJSONObject("receiveItems").put("items", saved.getJSONArray("items"));
+                        restoreCurrentValues(modified, user, saved.getJSONObject("fields"));
                     }
+                    return result;
                 }
-
-                JSONArray items = com.hypergryph.arknights.core.shop.GPGoodGrant
-                        .grant(user, good, uid, modified);
-
-                userDao.setUserData(uid, user);
-
-                playerDataDelta.put("modified", modified);
-                result.put("playerDataDelta", playerDataDelta);
-                receiveItems.put("items", items);
-                result.put("receiveItems", receiveItems);
-                result.put("result", 0);
-                orderIdDao.DelTable(orderId);
-
-                ArknightsApplication.LOGGER.info("[pay] uid={} 订单 {} 发放 {} 项，modified={}",
-                        uid, orderId, items.size(), modified.toJSONString());
-                return result;
+                if (order.getIntValue("times") != orderIdDao.READY) return reply(1);
+                if (!available(user, goodId, order.getIntValue("store_id"))) {
+                    if (requested != null) return reply(1);
+                    continue;
+                }
+                if (!orderIdDao.claim(secret, id)) continue;
+                JSONObject changes = new JSONObject(true);
+                JSONObject cash = getCashGood(goodId);
+                JSONArray granted;
+                if (cash != null) {
+                    granted = new JSONArray();
+                    grantCash(user, goodId, cash, changes, granted);
+                } else {
+                    granted = GPGoodGrant.grant(user, MonthlyCard.findGood(goodId), account.getUid(), changes);
+                }
+                orderIdDao.saveReceipt(id, makeReceipt(granted, changes));
+                for (String node : changes.keySet()) {
+                    ShopPurchase.mergeNode(modified, node, changes.getJSONObject(node));
+                }
+                appendOrder(result, order, granted);
             }
-        }
-        return new JSONObject();
+            if (!result.getJSONArray("orderIdList").isEmpty()) {
+                if (userDao.setUserData(account.getUid(), user) != 1)
+                    throw new IllegalStateException("Failed to persist local order");
+            }
+            return result;
+        });
     }
 
-    @PostMapping(
-            value = "/getUnconfirmedOrderIdList",
-            produces = "application/json;charset=UTF-8"
-    )
-    public Map<String, Object> getUnconfirmOrderId(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /pay/getUnconfirmedOrderIdList");
-        ArknightsApplication.LOGGER.info("Received JSON: " + JsonBody.toJSONString());
-
-        JSONObject result = new JSONObject(true); // true 保持字段顺序
-
-        try {
-            JSONArray orderIdArray = new JSONArray();
-            if (orderIdDao.queryOrderIdBtSecret(secret) != null) {
-                String orderId = orderIdDao.queryOrderIdBtSecret(secret);
-                orderIdArray.add(orderId);
-                orderIdDao.DelTable(orderId);
-            }
-            result.put("orderIdList", orderIdArray);
-
-            // 4. 构建 pushMessage
-            JSONArray pushMessageArray = buildPushMessage();
-            result.put("pushMessage", pushMessageArray);
-
-            // 5. 构建 playerDataDelta
-            JSONObject playerDataDelta = buildPlayerDataDelta();
-            result.put("playerDataDelta", playerDataDelta);
-
-            ArknightsApplication.LOGGER.info("Response: " + result.toJSONString());
-
-        } catch (Exception e) {
-            ArknightsApplication.LOGGER.error("Error processing request", e);
-            // 返回空数据
-            result.put("orderIdList", new JSONArray());
-            result.put("pushMessage", new JSONArray());
-            result.put("playerDataDelta", buildEmptyPlayerDataDelta());
-        }
+    static JSONObject orderReply() {
+        JSONObject result = reply(0);
+        JSONObject received = new JSONObject(true);
+        received.put("items", new JSONArray());
+        result.put("receiveItems", received);
         return result;
     }
 
-    private JSONArray buildPushMessage() {
-        JSONArray pushMessageArray = new JSONArray();
-
-        JSONObject dataPayload = new JSONObject();
-        dataPayload.put("content", "Welcome to Local Arknights!这是一个开源项目,如果你为它付费了,那你一定被骗了");
-        dataPayload.put("loop", 3);
-        dataPayload.put("majorVersion", "455");
-
-        JSONObject payload = new JSONObject();
-        payload.put("data", dataPayload.toJSONString());
-
-        JSONObject pushItem = new JSONObject();
-        pushItem.put("path", "flushAlerts");
-        pushItem.put("payload", payload);
-
-        pushMessageArray.add(pushItem);
-
-        return pushMessageArray;
+    // The PC client reads orderList as UnconfirmedOrderInfo[], not as string[].
+    static void appendOrder(JSONObject result, JSONObject order, JSONArray granted) {
+        String id = order.getString("order_id");
+        String goodId = order.getString("good_id");
+        JSONObject info = new JSONObject(true);
+        info.put("orderId", id);
+        info.put("goodId", goodId);
+        info.put("storeId", order.getIntValue("store_id"));
+        JSONObject received = new JSONObject(true);
+        // Separate the per-order items from the combined list to avoid Fastjson $ref values.
+        received.put("items", JSON.parseArray(granted.toJSONString()));
+        info.put("receiveItems", received);
+        result.getJSONArray("orderList").add(info);
+        result.getJSONArray("orderIdList").add(id);
+        result.put("goodId", goodId);
+        result.getJSONObject("receiveItems").getJSONArray("items").addAll(granted);
     }
 
-    private JSONObject buildPlayerDataDelta() {
-        JSONObject playerDataDelta = new JSONObject();
-        playerDataDelta.put("modified", new JSONObject());
-        playerDataDelta.put("deleted", new JSONObject());
-        return playerDataDelta;
+    // Keep only reward details and changed field names. A confirm after poll must
+    // return current balances, even if another order was settled in between.
+    static JSONObject makeReceipt(JSONArray granted, JSONObject modified) {
+        JSONObject receipt = new JSONObject(true);
+        JSONObject fields = new JSONObject(true);
+        for (String node : modified.keySet()) {
+            fields.put(node, new JSONArray(new ArrayList<>(modified.getJSONObject(node).keySet())));
+        }
+        receipt.put("items", granted);
+        receipt.put("fields", fields);
+        return receipt;
     }
 
-    private JSONObject buildEmptyPlayerDataDelta() {
-        JSONObject delta = new JSONObject();
-        delta.put("modified", new JSONObject());
-        delta.put("deleted", new JSONObject());
-        return delta;
+    static void restoreCurrentValues(JSONObject modified, JSONObject user, JSONObject fields) {
+        for (String node : fields.keySet()) {
+            JSONObject current = user.getJSONObject(node);
+            if (current == null) continue;
+            JSONObject values = new JSONObject(true);
+            for (String key : fields.getJSONArray(node).toJavaList(String.class)) {
+                if (current.containsKey(key)) values.put(key, current.get(key));
+                else if ("inventory".equals(node)) values.put(key, 0);
+            }
+            if (!values.isEmpty()) modified.put(node, values);
+        }
+    }
+
+    private static void grantCash(JSONObject user, String id, JSONObject cash, JSONObject modified, JSONArray items) {
+        int amount = ArknightsApplication.serverConfig.getJSONObject("pay").getBooleanValue("cashDoubleCount")
+                ? cash.getIntValue("doubleCount") : Math.addExact(cash.getIntValue("diamondNum"), cash.getIntValue("plusNum"));
+        JSONObject status = user.getJSONObject("status");
+        JSONObject changes = new JSONObject(true);
+        for (String key : List.of("androidDiamond", "iosDiamond")) {
+            status.put(key, Math.addExact(status.getIntValue(key), amount));
+            changes.put(key, status.get(key));
+        }
+        ShopPurchase.mergeNode(modified, "status", changes);
+        ShopPurchase.recordPurchase(modified, user, new String[]{"CASH"}, id, 1, null, 0);
+        JSONObject reward = new JSONObject(true);
+        reward.put("id", "4002");
+        reward.put("type", "DIAMOND");
+        reward.put("count", amount);
+        items.add(reward);
     }
 }

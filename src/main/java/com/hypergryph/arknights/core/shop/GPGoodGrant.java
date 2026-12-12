@@ -35,11 +35,72 @@ public final class GPGoodGrant {
         }
     }
 
+    public static boolean supports(String type) {
+        return type != null && (ArknightsApplication.checkCheckInItemType(type) >= 0
+                || java.util.Set.of("CHAR_SKIN", "EMOTICON_SET", "STICKER", "AUTOCHESS_SKIN").contains(type));
+    }
+
+    private static JSONObject child(JSONObject parent, String key) {
+        if (parent.get(key) == null) parent.put(key, new JSONObject(true));
+        if (parent.get(key) instanceof JSONObject object) return object;
+        throw new IllegalArgumentException("收藏字段格式异常 " + key);
+    }
+
+    private static void unlock(JSONObject user, JSONObject modified, String node, String group, String id, Object value) {
+        JSONObject owned = child(child(user, node), group);
+        owned.putIfAbsent(id, value);
+        child(child(modified, node), group).put(id, owned.get(id));
+    }
+
+    public static boolean grantCollectible(JSONObject user, JSONObject modified, JSONObject item, long now) {
+        String id = item.getString("id");
+        switch (item.getString("type")) {
+            case "HOME_THEME", "HOME_BACKGROUND" -> {
+                boolean theme = "HOME_THEME".equals(item.getString("type"));
+                String node = theme ? "homeTheme" : "background";
+                String group = theme ? "themes" : "bgs";
+                JSONObject entry = child(child(child(user, node), group), id);
+                if (entry.getLongValue("unlock") <= 0) entry.put("unlock", now);
+                child(child(modified, node), group).put(id, entry);
+            }
+            case "PLAYER_AVATAR" -> {
+                JSONObject icon = new JSONObject(true);
+                icon.put("ts", now);
+                icon.put("src", "other");
+                unlock(user, modified, "avatar", "avatar_icon", id, icon);
+            }
+            case "CHAR_SKIN" -> {
+                unlock(user, modified, "skin", "characterSkins", id, 1);
+                unlock(user, modified, "skin", "skinTs", id, now);
+            }
+            case "EMOTICON_SET" -> {
+                JSONObject emoticons = child(user, "emoticon");
+                JSONArray themes = emoticons.getJSONArray("unlockTheme");
+                if (themes == null) {
+                    themes = new JSONArray();
+                    emoticons.put("unlockTheme", themes);
+                }
+                if (!themes.contains(id)) themes.add(id);
+                child(modified, "emoticon").put("unlockTheme", themes);
+            }
+            case "STICKER" -> unlock(user, modified, "gallery", "stickerMap", id, now);
+            case "AUTOCHESS_SKIN" -> {
+                JSONObject skin = new JSONObject(true);
+                skin.put("unlockTs", now);
+                skin.put("voiceLan", "NONE");
+                unlock(user, modified, "autochessPerm", "skins", id, skin);
+            }
+            default -> { return false; }
+        }
+        return true;
+    }
+
     public static JSONArray grant(JSONObject userData, JSONObject good, long uid, JSONObject modified) {
         String goodId = good == null ? null : good.getString("goodId");
         JSONArray items = good == null ? null : good.getJSONArray("items");
         JSONArray echo = items == null ? new JSONArray() : JSONObject.parseArray(items.toJSONString());
 
+        String beforeConsumables = userData.getString("consumable");
         if (items != null) {
             // 干员会联动改 troop/building/dexNav 等，先快照再 diff（handleModifiedBuild 无法预测这些）
             boolean hasChar = false;
@@ -57,6 +118,7 @@ public final class GPGoodGrant {
                 if (item == null) {
                     continue;
                 }
+                if (grantCollectible(userData, modified, item, ArknightsApplication.getTimestamp())) continue;
                 int kind = ArknightsApplication.checkCheckInItemType(item.getString("type"));
                 if (kind < 0) {
                     ArknightsApplication.LOGGER.warn(
@@ -81,13 +143,14 @@ public final class GPGoodGrant {
             String cardId = good.getString("cardId");
             ShopPurchase.mergeNode(modified, "status",
                     MonthlyCard.planStatusDelta(userData, cardId, nowTs));
-            ShopPurchase.mergeNode(modified, "inventory",
-                    MonthlyCard.planInventoryDelta(userData, cardId, nowTs));
             long newEnd = MonthlyCard.activate(userData, nowTs);
             MonthlyCard.grantDailyBonus(userData, cardId);
             ArknightsApplication.LOGGER.info("[shop] uid={} 购买月卡 {}，到期 {}（剩余 {} 天）",
                     uid, goodId, newEnd, MonthlyCard.remainingDays(userData, nowTs));
         }
+
+        ShopPurchase.mergeNode(modified, "consumable",
+                MonthlyCard.diff(beforeConsumables, userData.getJSONObject("consumable")));
 
         // 采购记录（月卡可重复购买，gpShopPath 返回 null）
         String[] path = ShopPurchase.gpShopPath(goodId);

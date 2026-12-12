@@ -915,7 +915,7 @@ public class gacha {
                 ArknightsApplication.LOGGER.info("未匹配到数字");
             }
             charInstId = CharId;
-            JSONObject newChar = createNewCharacter(charId, charInstId);
+            JSONObject newChar = com.hypergryph.arknights.core.work.processArray.createNewCharacter(userData, charId, charInstId);
             chars.put(String.valueOf(charInstId), newChar);
 
             // 添加基建数据
@@ -988,67 +988,6 @@ public class gacha {
         result.put("potent", potent);
 
         return result;
-    }
-
-    private JSONObject createNewCharacter(String charId, int instId) {
-
-        JSONArray skilsArray = ArknightsApplication.characterJson.getJSONObject(charId).getJSONArray("skills");
-        JSONArray skils = new JSONArray();
-        for (int i = 0; i < skilsArray.size(); i++) {
-            JSONObject new_skils = new JSONObject(true);
-            new_skils.put("skillId", skilsArray.getJSONObject(i).getString("skillId"));
-            new_skils.put("state", 0);
-            new_skils.put("specializeLevel", 0);
-            new_skils.put("completeUpgradeTime", -1);
-
-            if (skilsArray.getJSONObject(i).getJSONObject("unlockCond").getString("phase").equals("PHASE_0")) {
-                new_skils.put("unlock", 1);
-            } else {
-                new_skils.put("unlock", 0);
-            }
-
-            skils.add(new_skils);
-        }
-        JSONObject charData = new JSONObject();
-        charData.put("charId", charId);
-        charData.put("instId", instId);
-        charData.put("level", 1);
-        charData.put("exp", 0);
-        charData.put("evolvePhase", 0);
-        charData.put("favorPoint", 0);
-        charData.put("potentialRank", 0);
-        charData.put("mainSkillLvl", 1);
-        charData.put("skin", charId + "#1");
-        charData.put("gainTime", System.currentTimeMillis() / 1000);
-
-        // 初始化技能
-        JSONArray skills = new JSONArray();
-        JSONObject charInfo = ArknightsApplication.characterJson.getJSONObject(charId);
-        for (Object skillObj : charInfo.getJSONArray("skills")) {
-            JSONObject skill = (JSONObject) skillObj;
-            JSONObject newSkill = new JSONObject();
-            JSONObject unlockCond = skill.getJSONObject("unlockCond");
-
-            String phase = unlockCond != null ? unlockCond.getString("phase") : "";
-            int unlock = "PHASE_0".equals(phase) ? 1 : 0;
-            newSkill.put("skillId", skill.getString("skillId"));
-            newSkill.put("state", 0);
-            newSkill.put("specializeLevel", 0);
-            newSkill.put("completeUpgradeTime", -1);
-            newSkill.put("unlock", unlock);
-            skills.add(newSkill);
-        }
-        charData.put("skills", skills);
-        charData.put("currentEquip", null);
-        // 模组槽要和官方一致：有 uniequip_001_xxx 就预建两个，否则空对象。
-        // 写空 {} 会让 /charBuild/uniequip 的 getJSONObject(equipId) 抛 NPE
-        charData.put("equip", com.hypergryph.arknights.core.work.processArray.buildEquipSlots(charId));
-        // 设置语音语言
-        charData.put("voiceLan", "JP");
-        charData.put("defaultSkillIndex", -1);
-        charData.put("starMark", skils.isEmpty() ? -1 : 0);
-
-        return charData;
     }
 
     private JSONObject createBuildingCharacter(String charId) {
@@ -1341,7 +1280,7 @@ public class gacha {
         if (isNew) {
             // 新角色处理
             charInstId = CharId;
-            JSONObject newChar = createNewCharacter(charId, charInstId);
+            JSONObject newChar = com.hypergryph.arknights.core.work.processArray.createNewCharacter(userData, charId, charInstId);
             chars.put(String.valueOf(charInstId), newChar);
 
             // 添加基建数据

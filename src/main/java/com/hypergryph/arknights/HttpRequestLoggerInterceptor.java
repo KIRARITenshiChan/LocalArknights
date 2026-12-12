@@ -35,6 +35,8 @@ public class HttpRequestLoggerInterceptor implements HandlerInterceptor {
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         String requestURI = request.getRequestURI();
+        if (requestURI.startsWith("/pay/") || requestURI.contains("/pay/")) return;
+        if (requestURI.startsWith("/admin/gm/") || requestURI.startsWith("/admin/send/")) return;
         if (IGNORED_PATHS.stream().anyMatch(requestURI::startsWith)) {
             return;
         }
@@ -67,6 +69,8 @@ public class HttpRequestLoggerInterceptor implements HandlerInterceptor {
         java.util.Enumeration<String> names = request.getHeaderNames();
         while (names != null && names.hasMoreElements()) {
             String name = names.nextElement();
+            if ("GMKey".equalsIgnoreCase(name) || "secret".equalsIgnoreCase(name) ||
+                    "Authorization".equalsIgnoreCase(name) || "Cookie".equalsIgnoreCase(name)) continue;
             StringBuilder value = new StringBuilder();
             java.util.Enumeration<String> values = request.getHeaders(name);
             while (values != null && values.hasMoreElements()) {

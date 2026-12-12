@@ -730,23 +730,6 @@ public class quest {
     private JSONObject handleNewCharReward(JSONObject UserSyncData, String randomCharId,
                                            JSONObject chars, JSONObject troop) {
         JSONObject get_char = new JSONObject(true);
-        JSONObject char_data = new JSONObject(true);
-        JSONArray skilsArray = ArknightsApplication.characterJson.getJSONObject(randomCharId).getJSONArray("skills");
-        JSONArray skils = new JSONArray();
-
-        for (int i = 0; i < skilsArray.size(); i++) {
-            JSONObject new_skils = new JSONObject(true);
-            new_skils.put("skillId", skilsArray.getJSONObject(i).getString("skillId"));
-            new_skils.put("state", 0);
-            new_skils.put("specializeLevel", 0);
-            new_skils.put("completeUpgradeTime", -1);
-
-            JSONObject unlockCond = skilsArray.getJSONObject(i).getJSONObject("unlockCond");
-            String phase = unlockCond != null ? unlockCond.getString("phase") : "";
-            new_skils.put("unlock", "PHASE_0".equals(phase) ? 1 : 0);
-
-            skils.add(new_skils);
-        }
         //提取CharId
         Pattern pattern = Pattern.compile("char_(\\d+)_");
         Matcher matcher = pattern.matcher(randomCharId);
@@ -759,25 +742,8 @@ public class quest {
             ArknightsApplication.LOGGER.info("未匹配到数字");
         }
 
-        char_data.put("instId", charId);
-        char_data.put("charId", randomCharId);
-        char_data.put("favorPoint", 0);
-        char_data.put("potentialRank", 0);
-        char_data.put("mainSkillLvl", 1);
-        char_data.put("skin", randomCharId + "#1");
-        char_data.put("level", 1);
-        char_data.put("exp", 0);
-        char_data.put("evolvePhase", 0);
-        char_data.put("gainTime", new Date().getTime() / 1000L);
-        char_data.put("skills", skils);
-        char_data.put("voiceLan", "CN_MANDARIN");
-        char_data.put("defaultSkillIndex", skils.isEmpty() ? -1 : 0);
-        char_data.put("starMark", 0);
-        char_data.put("currentEquip", (Object) null);
-        char_data.put("equip", com.hypergryph.arknights.core.work.processArray.buildEquipSlots(randomCharId));
-        ArknightsApplication.LOGGER.info("CD:"+ char_data);
-
-
+        JSONObject char_data = com.hypergryph.arknights.core.work.processArray
+                .createNewCharacter(UserSyncData, randomCharId, charId);
         UserSyncData.getJSONObject("troop").getJSONObject("chars").put(String.valueOf(charId), char_data);
         UserSyncData.getJSONObject("building").getJSONObject("chars")
                 .put(String.valueOf(charId), createBuildingCharacter(randomCharId));
@@ -1867,6 +1833,8 @@ public class quest {
                     return UserSyncData;
                 } else {
                     UserSyncData = JSONObject.parseObject(((Account)Accounts.get(0)).getUser());
+                    com.hypergryph.arknights.core.work.OperatorDefaults.repairSlots(
+                            UserSyncData.getJSONObject("troop").getJSONObject("chars"), JsonBody.getJSONArray("slots"));
                     UserSyncData.getJSONObject("troop").getJSONObject("squads").getJSONObject(squadId).put("slots", JsonBody.getJSONArray("slots"));
                     userDao.setUserData(uid, UserSyncData);
                     JSONObject result = new JSONObject(true);

@@ -1,0 +1,740 @@
+[
+  {
+    "id": "GP_Once_409",
+    "name": "米米子的照片集",
+    "start": 1794124800,
+    "end": 1796500799,
+    "source": "18bc90e06244f55e4f01931f2282f28b82444e7d",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "4003", "type": "DIAMOND_SHD", "count": 200, "name": "合成玉"},
+      {"id": "emoticon_foolsday_amiya", "type": "EMOTICON_SET", "count": 1, "name": "表情套组：米米子"}
+    ]
+  },
+  {
+    "id": "GP_Once_410",
+    "name": "维维美的照片集",
+    "start": 1794124800,
+    "end": 1796500799,
+    "source": "18bc90e06244f55e4f01931f2282f28b82444e7d",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "4003", "type": "DIAMOND_SHD", "count": 200, "name": "合成玉"},
+      {"id": "emoticon_foolsday_wisdel", "type": "EMOTICON_SET", "count": 1, "name": "表情套组：维维美"}
+    ]
+  },
+  {
+    "id": "GP_Once_411",
+    "name": "变格形象组合包",
+    "start": 1794124800,
+    "end": 1796500799,
+    "source": "18bc90e06244f55e4f01931f2282f28b82444e7d",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "char_1035_wisdel@game#9", "type": "CHAR_SKIN", "count": 1, "name": "时装 · 绝对主角"},
+      {"id": "avatar_special_76", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #76"},
+      {"id": "avatar_special_77", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #77"},
+      {"id": "avatar_special_78", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #78"},
+      {"id": "avatar_special_79", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #79"},
+      {"id": "avatar_special_80", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #80"},
+      {"id": "avatar_special_81", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #81"}
+    ]
+  },
+  {
+    "id": "GP_Once_523",
+    "name": "全能开发者主题包",
+    "start": 1794124800,
+    "end": 1796500799,
+    "source": "18bc90e06244f55e4f01931f2282f28b82444e7d",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "4003", "type": "DIAMOND_SHD", "count": 2000, "name": "合成玉"},
+      {"id": "ac_s_closur", "type": "AUTOCHESS_SKIN", "count": 1, "name": "可露希尔 · 卫戍协议终端"},
+      {"id": "sticker_autochess_1", "type": "STICKER", "count": 1, "name": "卫戍协议贴纸 #1"},
+      {"id": "sticker_autochess_2", "type": "STICKER", "count": 1, "name": "卫戍协议贴纸 #2"},
+      {"id": "sticker_autochess_3", "type": "STICKER", "count": 1, "name": "卫戍协议贴纸 #3"},
+      {"id": "4001", "type": "GOLD", "count": 100000, "name": "龙门币"},
+      {"id": "premium_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 4, "name": "特级材料提货券"}
+    ]
+  },
+  {
+    "id": "GP_gM_96_M_1",
+    "name": "每月寻访组合包",
+    "start": 1793476800,
+    "end": 1796068799,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "周期",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 42, "name": "至纯源石"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 1, "name": "十连寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_gM_96_M_2",
+    "name": "每月芯片自选组合包",
+    "start": 1793476800,
+    "end": 1796068799,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "周期",
+    "items": [
+      {"id": "voucher_chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "count": 1, "name": "自助芯片组印刻仪"}
+    ]
+  },
+  {
+    "id": "GP_gM_96_M_4",
+    "name": "每月材料自选组合包",
+    "start": 1793476800,
+    "end": 1796068799,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "周期",
+    "items": [
+      {"id": "premium_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 8, "name": "特级材料提货券"},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 12, "name": "高级材料提货券"}
+    ]
+  },
+  {
+    "id": "GP_gM_96_M_5",
+    "name": "每月资金组合包",
+    "start": 1793476800,
+    "end": 1796068799,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "周期",
+    "items": [
+      {"id": "4001", "type": "GOLD", "count": 240000, "name": "龙门币"}
+    ]
+  },
+  {
+    "id": "GP_gM_96_M_6",
+    "name": "每月作战记录组合包",
+    "start": 1793476800,
+    "end": 1796068799,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "周期",
+    "items": [
+      {"id": "2004", "type": "CARD_EXP", "count": 80, "name": "高级作战记录"},
+      {"id": "2003", "type": "CARD_EXP", "count": 100, "name": "中级作战记录"},
+      {"id": "2002", "type": "CARD_EXP", "count": 160, "name": "初级作战记录"}
+    ]
+  },
+  {
+    "id": "GP_Once_504",
+    "name": "近卫芯片礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "3223", "type": "MATERIAL", "count": 4, "name": "近卫双芯片"},
+      {"id": "3221", "type": "MATERIAL", "count": 5, "name": "近卫芯片"},
+      {"id": "3303", "type": "MATERIAL", "count": 45, "name": "技巧概要·卷3"},
+      {"id": "3302", "type": "MATERIAL", "count": 25, "name": "技巧概要·卷2"},
+      {"id": "3301", "type": "MATERIAL", "count": 10, "name": "技巧概要·卷1"}
+    ]
+  },
+  {
+    "id": "GP_Once_505",
+    "name": "辅助芯片礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "3273", "type": "MATERIAL", "count": 4, "name": "辅助双芯片"},
+      {"id": "3271", "type": "MATERIAL", "count": 5, "name": "辅助芯片"},
+      {"id": "3303", "type": "MATERIAL", "count": 45, "name": "技巧概要·卷3"},
+      {"id": "3302", "type": "MATERIAL", "count": 25, "name": "技巧概要·卷2"},
+      {"id": "3301", "type": "MATERIAL", "count": 10, "name": "技巧概要·卷1"}
+    ]
+  },
+  {
+    "id": "GP_Once_506",
+    "name": "鸭爵的零钱包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 13, "name": "至纯源石"},
+      {"id": "4001", "type": "GOLD", "count": 300000, "name": "龙门币"}
+    ]
+  },
+  {
+    "id": "GP_Once_507",
+    "name": "塔露拉的手提箱",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 16, "name": "至纯源石"},
+      {"id": "4001", "type": "GOLD", "count": 700000, "name": "龙门币"}
+    ]
+  },
+  {
+    "id": "GP_Once_508",
+    "name": "技巧集综合礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 12, "name": "至纯源石"},
+      {"id": "voucher_skill_specialLevelMax_6", "type": "VOUCHER_SKILL_SPECIALLEVELMAX_6", "count": 1, "name": "高级资深干员技巧集"},
+      {"id": "voucher_skill_specialLevelMax_5", "type": "VOUCHER_SKILL_SPECIALLEVELMAX_5", "count": 1, "name": "资深干员技巧集"},
+      {"id": "voucher_skill_specialLevelMax_4", "type": "VOUCHER_SKILL_SPECIALLEVELMAX_4", "count": 1, "name": "专业干员技巧集"}
+    ]
+  },
+  {
+    "id": "GP_Once_509",
+    "name": "特训意向礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 11, "name": "至纯源石"},
+      {"id": "voucher_levelmax_5", "type": "VOUCHER_LEVELMAX_5", "count": 1, "name": "资深干员特训装置"}
+    ]
+  },
+  {
+    "id": "GP_Once_510",
+    "name": "资深干员特训礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 24, "name": "至纯源石"},
+      {"id": "voucher_elite_II_5", "type": "VOUCHER_ELITE_II_5", "count": 1, "name": "资深干员特训邀请函"}
+    ]
+  },
+  {
+    "id": "GP_Once_511",
+    "name": "高级特训意向礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 19, "name": "至纯源石"},
+      {"id": "voucher_levelmax_6", "type": "VOUCHER_LEVELMAX_6", "count": 1, "name": "高级资深干员特训装置"}
+    ]
+  },
+  {
+    "id": "GP_Once_512",
+    "name": "高级资深干员特训礼包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 36, "name": "至纯源石"},
+      {"id": "voucher_elite_II_6", "type": "VOUCHER_ELITE_II_6", "count": 1, "name": "高级资深干员特训邀请函"}
+    ]
+  },
+  {
+    "id": "GP_Once_513",
+    "name": "综合材料组合包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "precious_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 10, "name": "稀有材料提货券"},
+      {"id": "premium_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 15, "name": "特级材料提货券"},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 20, "name": "高级材料提货券"}
+    ]
+  },
+  {
+    "id": "GP_Once_514",
+    "name": "调用凭证组合包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "voucher_item_pick7901", "type": "VOUCHER_PICK", "count": 1, "name": "感谢庆典干员凭证"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 1, "name": "十连寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_Once_515",
+    "name": "中坚调用凭证组合包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "voucher_class_pick7901", "type": "VOUCHER_PICK", "count": 1, "name": "中坚高级干员调用凭证"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 1, "name": "十连寻访凭证"},
+      {"id": "classic_gacha_10", "type": "CLASSIC_TKT_GACHA_10", "count": 1, "name": "十连中坚寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_Once_516",
+    "name": "感谢庆典作战包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 24, "name": "至纯源石"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 2, "name": "十连寻访凭证"},
+      {"id": "4001", "type": "GOLD", "count": 200000, "name": "龙门币"},
+      {"id": "2004", "type": "CARD_EXP", "count": 20, "name": "高级作战记录"},
+      {"id": "2003", "type": "CARD_EXP", "count": 30, "name": "中级作战记录"},
+      {"id": "32001", "type": "MATERIAL", "count": 2, "name": "芯片助剂"},
+      {"id": "premium_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 4, "name": "特级材料提货券"},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 6, "name": "高级材料提货券"}
+    ]
+  },
+  {
+    "id": "GP_Once_517",
+    "name": "感谢庆典组合包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 90, "name": "至纯源石"},
+      {"id": "voucher_skin", "type": "VOUCHER_SKIN", "count": 1, "name": "时装自选凭证"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 1, "name": "十连寻访凭证"},
+      {"id": "classic_gacha_10", "type": "CLASSIC_TKT_GACHA_10", "count": 1, "name": "十连中坚寻访凭证"},
+      {"id": "4001", "type": "GOLD", "count": 260000, "name": "龙门币"},
+      {"id": "2004", "type": "CARD_EXP", "count": 30, "name": "高级作战记录"},
+      {"id": "32001", "type": "MATERIAL", "count": 4, "name": "芯片助剂"},
+      {"id": "mod_unlock_token", "type": "MATERIAL", "count": 6, "name": "模组数据块"},
+      {"id": "mod_update_token_2", "type": "MATERIAL", "count": 30, "name": "数据增补仪"},
+      {"id": "mod_update_token_1", "type": "MATERIAL", "count": 90, "name": "数据增补条"}
+    ]
+  },
+  {
+    "id": "GP_Once_518",
+    "name": "庆典中坚寻访组合包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "classic_gacha_10", "type": "CLASSIC_TKT_GACHA_10", "count": 1, "name": "十连中坚寻访凭证"},
+      {"id": "classic_gacha", "type": "CLASSIC_TKT_GACHA", "count": 5, "name": "中坚寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_Once_519",
+    "name": "罗德岛数据包",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "mod_unlock_token", "type": "MATERIAL", "count": 12, "name": "模组数据块"}
+    ]
+  },
+  {
+    "id": "GP_Once_520",
+    "name": "罗德岛数据套组",
+    "start": 1793487600,
+    "end": 1795895999,
+    "source": "3735eabe13ff27fb796b5b267a846a8179f1c6c2",
+    "category": "限定",
+    "items": [
+      {"id": "mod_unlock_token", "type": "MATERIAL", "count": 24, "name": "模组数据块"},
+      {"id": "mod_update_token_2", "type": "MATERIAL", "count": 30, "name": "数据增补仪"},
+      {"id": "mod_update_token_1", "type": "MATERIAL", "count": 90, "name": "数据增补条"}
+    ]
+  },
+  {
+    "id": "GP_Once_250",
+    "name": "大荒青禾组合包",
+    "start": 1792137600,
+    "end": 1793908799,
+    "source": "30cc7cc4613d2f0b0af7f3edd23b9562602da74b",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "tm_sui_1", "type": "HOME_THEME", "count": 1, "name": "主界面主题"},
+      {"id": "bg_sui_1", "type": "HOME_BACKGROUND", "count": 1, "name": "主界面背景"}
+    ]
+  },
+  {
+    "id": "GP_Once_503",
+    "name": "博览群书组合包",
+    "start": 1792137600,
+    "end": 1793908799,
+    "source": "30cc7cc4613d2f0b0af7f3edd23b9562602da74b",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "4003", "type": "DIAMOND_SHD", "count": 800, "name": "合成玉"},
+      {"id": "avatar_special_95", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #95"},
+      {"id": "avatar_special_96", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #96"},
+      {"id": "avatar_special_97", "type": "PLAYER_AVATAR", "count": 1, "name": "特别头像 #97"}
+    ]
+  },
+  {
+    "id": "GP_Once_436",
+    "name": "ID信息更新礼包",
+    "start": 1777590000,
+    "end": 1793487599,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "note": "历史改名卡按本地改名接口发放为通用改名卡。",
+    "category": "限定",
+    "items": [
+      {"id": "renamingCard_0_073", "type": "RENAMING_CARD", "count": 1, "name": "ID信息更新卡"}
+    ]
+  },
+  {
+    "id": "GP_Once_437",
+    "name": "ID信息更新礼包",
+    "start": 1777590000,
+    "end": 1793487599,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "note": "历史改名卡按本地改名接口发放为通用改名卡。",
+    "category": "限定",
+    "items": [
+      {"id": "renamingCard_30_073", "type": "RENAMING_CARD", "count": 1, "name": "ID信息更新卡"}
+    ]
+  },
+  {
+    "id": "GP_gM_95_M_1",
+    "name": "每月寻访组合包",
+    "start": 1790798400,
+    "end": 1793476799,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "category": "周期",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 42, "name": "至纯源石"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 1, "name": "十连寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_gM_95_M_2",
+    "name": "每月芯片自选组合包",
+    "start": 1790798400,
+    "end": 1793476799,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "category": "周期",
+    "items": [
+      {"id": "voucher_chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "count": 1, "name": "自助芯片组印刻仪"}
+    ]
+  },
+  {
+    "id": "GP_gM_95_M_4",
+    "name": "每月材料自选组合包",
+    "start": 1790798400,
+    "end": 1793476799,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "category": "周期",
+    "items": [
+      {"id": "premium_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 8, "name": "特级材料提货券"},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 12, "name": "高级材料提货券"}
+    ]
+  },
+  {
+    "id": "GP_gM_95_M_5",
+    "name": "每月资金组合包",
+    "start": 1790798400,
+    "end": 1793476799,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "category": "周期",
+    "items": [
+      {"id": "4001", "type": "GOLD", "count": 240000, "name": "龙门币"}
+    ]
+  },
+  {
+    "id": "GP_gM_95_M_6",
+    "name": "每月作战记录组合包",
+    "start": 1790798400,
+    "end": 1793476799,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "category": "周期",
+    "items": [
+      {"id": "2004", "type": "CARD_EXP", "count": 80, "name": "高级作战记录"},
+      {"id": "2003", "type": "CARD_EXP", "count": 100, "name": "中级作战记录"},
+      {"id": "2002", "type": "CARD_EXP", "count": 160, "name": "初级作战记录"}
+    ]
+  },
+  {
+    "id": "GP_Once_502",
+    "name": "剧场序幕组合包",
+    "start": 1791500400,
+    "end": 1793303999,
+    "source": "8d8f083eb6d198fc7110d479cd22dbb9941cf9b2",
+    "note": "已解锁的收藏保留原记录，其他物品照常发放。",
+    "category": "收藏",
+    "items": [
+      {"id": "tm_redvelvet_1", "type": "HOME_THEME", "count": 1, "name": "主界面主题"},
+      {"id": "bg_redvelvet_1", "type": "HOME_BACKGROUND", "count": 1, "name": "主界面背景"}
+    ]
+  },
+  {
+    "id": "GP_Once_497",
+    "name": "近卫芯片礼包",
+    "start": 1791500400,
+    "end": 1792699199,
+    "source": "6e9c230fc7733c3050b04ca2bdd9ac20c4038f17",
+    "category": "限定",
+    "items": [
+      {"id": "3223", "type": "MATERIAL", "count": 4, "name": "近卫双芯片"},
+      {"id": "3221", "type": "MATERIAL", "count": 5, "name": "近卫芯片"},
+      {"id": "3303", "type": "MATERIAL", "count": 45, "name": "技巧概要·卷3"},
+      {"id": "3302", "type": "MATERIAL", "count": 25, "name": "技巧概要·卷2"},
+      {"id": "3301", "type": "MATERIAL", "count": 10, "name": "技巧概要·卷1"}
+    ]
+  },
+  {
+    "id": "GP_Once_498",
+    "name": "港都之礼资金箱",
+    "start": 1791500400,
+    "end": 1792699199,
+    "source": "6e9c230fc7733c3050b04ca2bdd9ac20c4038f17",
+    "category": "限定",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 13, "name": "至纯源石"},
+      {"id": "4001", "type": "GOLD", "count": 300000, "name": "龙门币"}
+    ]
+  },
+  {
+    "id": "GP_Once_499",
+    "name": "黑流树海特训组合",
+    "start": 1791500400,
+    "end": 1792699199,
+    "source": "6e9c230fc7733c3050b04ca2bdd9ac20c4038f17",
+    "category": "限定",
+    "items": [
+      {"id": "voucher_elite_II_6", "type": "VOUCHER_ELITE_II_6", "count": 1, "name": "高级资深干员特训邀请函"},
+      {"id": "voucher_elite_II_5", "type": "VOUCHER_ELITE_II_5", "count": 1, "name": "资深干员特训邀请函"},
+      {"id": "voucher_elite_II_4", "type": "VOUCHER_ELITE_II_4", "count": 2, "name": "专业干员特训邀请函"}
+    ]
+  },
+  {
+    "id": "GP_Once_500",
+    "name": "海渊巡游寻访包",
+    "start": 1791500400,
+    "end": 1792684799,
+    "source": "6e9c230fc7733c3050b04ca2bdd9ac20c4038f17",
+    "note": "仅限海渊巡游卡池。发放原券不会重新开放已结束的卡池。",
+    "category": "限定",
+    "items": [
+      {"id": "SINGLE_78_0_1_GACHA", "type": "EXCLUSIVE_TKT_GACHA", "count": 2, "name": "海渊巡游寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_Once_501",
+    "name": "海渊巡游寻访组合包",
+    "start": 1791500400,
+    "end": 1792684799,
+    "source": "6e9c230fc7733c3050b04ca2bdd9ac20c4038f17",
+    "note": "仅限海渊巡游卡池。发放原券不会重新开放已结束的卡池。",
+    "category": "限定",
+    "items": [
+      {"id": "SINGLE_78_0_1_GACHA_10", "type": "EXCLUSIVE_TKT_GACHA_10", "count": 1, "name": "海渊巡游十连寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_Once_241",
+    "name": "ID信息更新礼包",
+    "start": 1730433600,
+    "end": 1746071999,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "note": "历史改名卡按本地改名接口发放为通用改名卡。",
+    "category": "限定",
+    "items": [
+      {"id": "renamingCard_0_056", "type": "RENAMING_CARD", "count": 1, "name": "ID信息更新卡"}
+    ]
+  },
+  {
+    "id": "GP_Once_242",
+    "name": "ID信息更新礼包",
+    "start": 1730433600,
+    "end": 1746071999,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "note": "历史改名卡按本地改名接口发放为通用改名卡。",
+    "category": "限定",
+    "items": [
+      {"id": "renamingCard_30_056", "type": "RENAMING_CARD", "count": 1, "name": "ID信息更新卡"}
+    ]
+  },
+  {
+    "id": "GP_gM_76_M_1",
+    "name": "每月寻访组合包",
+    "start": 1740772800,
+    "end": 1743451199,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "周期",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "count": 42, "name": "至纯源石"},
+      {"id": "7004", "type": "TKT_GACHA_10", "count": 1, "name": "十连寻访凭证"}
+    ]
+  },
+  {
+    "id": "GP_gM_76_M_2",
+    "name": "每月芯片自选组合包",
+    "start": 1740772800,
+    "end": 1743451199,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "周期",
+    "items": [
+      {"id": "voucher_chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "count": 1, "name": "自助芯片组印刻仪"}
+    ]
+  },
+  {
+    "id": "GP_gM_76_M_4",
+    "name": "每月材料自选组合包",
+    "start": 1740772800,
+    "end": 1743451199,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "周期",
+    "items": [
+      {"id": "premium_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 8, "name": "特级材料提货券"},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "count": 12, "name": "高级材料提货券"}
+    ]
+  },
+  {
+    "id": "GP_gM_76_M_5",
+    "name": "每月资金组合包",
+    "start": 1740772800,
+    "end": 1743451199,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "周期",
+    "items": [
+      {"id": "4001", "type": "GOLD", "count": 240000, "name": "龙门币"}
+    ]
+  },
+  {
+    "id": "GP_gM_76_M_6",
+    "name": "每月作战记录组合包",
+    "start": 1740772800,
+    "end": 1743451199,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "周期",
+    "items": [
+      {"id": "2004", "type": "CARD_EXP", "count": 80, "name": "高级作战记录"},
+      {"id": "2003", "type": "CARD_EXP", "count": 100, "name": "中级作战记录"},
+      {"id": "2002", "type": "CARD_EXP", "count": 160, "name": "初级作战记录"}
+    ]
+  },
+  {
+    "id": "GP_Once_267",
+    "name": "术师芯片礼包",
+    "start": 1741320000,
+    "end": 1743105599,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "限定",
+    "items": [
+      {"id": "3253", "type": "MATERIAL", "count": 4, "name": "术师双芯片"},
+      {"id": "3251", "type": "MATERIAL", "count": 5, "name": "术师芯片"},
+      {"id": "3303", "type": "MATERIAL", "count": 45, "name": "技巧概要·卷3"},
+      {"id": "3302", "type": "MATERIAL", "count": 25, "name": "技巧概要·卷2"},
+      {"id": "3301", "type": "MATERIAL", "count": 10, "name": "技巧概要·卷1"}
+    ]
+  },
+  {
+    "id": "GP_Once_268",
+    "name": "无终奇语特训礼包",
+    "start": 1741320000,
+    "end": 1743105599,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "限定",
+    "items": [
+      {"id": "voucher_elite_II_6", "type": "VOUCHER_ELITE_II_6", "count": 1, "name": "高级资深干员特训邀请函"},
+      {"id": "voucher_elite_II_5", "type": "VOUCHER_ELITE_II_5", "count": 1, "name": "资深干员特训邀请函"},
+      {"id": "voucher_elite_II_4", "type": "VOUCHER_ELITE_II_4", "count": 2, "name": "专业干员特训邀请函"}
+    ]
+  },
+  {
+    "id": "GP_gW_315_W_1",
+    "name": "每周养成组合包",
+    "start": 1740945600,
+    "end": 1741550399,
+    "source": "df3ff592ec1bc389d840bd9b113e3b9d16998ea6",
+    "category": "周期",
+    "items": [
+      {"id": "4001", "type": "GOLD", "count": 80000, "name": "龙门币"},
+      {"id": "2004", "type": "CARD_EXP", "count": 10, "name": "高级作战记录"},
+      {"id": "2003", "type": "CARD_EXP", "count": 25, "name": "中级作战记录"},
+      {"id": "2002", "type": "CARD_EXP", "count": 50, "name": "初级作战记录"},
+      {"id": "3302", "type": "MATERIAL", "count": 20, "name": "技巧概要·卷2"},
+      {"id": "3301", "type": "MATERIAL", "count": 40, "name": "技巧概要·卷1"},
+      {"id": "3112", "type": "MATERIAL", "count": 10, "name": "碳"},
+      {"id": "3401", "type": "MATERIAL", "count": 360, "name": "家具零件"}
+    ]
+  },
+  {
+    "id": "GP_Condition_6",
+    "name": "新人适应补给包",
+    "category": "签到",
+    "source": "open_server_table.json · new_bp_g_2",
+    "note": "一次发放七天签到物品，不修改签到进度。",
+    "start": 1777579200,
+    "end": 4093531199,
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "name": "至纯源石", "count": 1},
+      {"id": "voucher_5chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "name": "自助芯片印刻仪", "count": 1},
+      {"id": "2003", "type": "CARD_EXP", "name": "中级作战记录", "count": 20},
+      {"id": "4003", "type": "DIAMOND_SHD", "name": "合成玉", "count": 600},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "name": "高级材料提货券", "count": 5},
+      {"id": "4003", "type": "DIAMOND_SHD", "name": "合成玉", "count": 200},
+      {"id": "3303", "type": "MATERIAL", "name": "技巧概要·卷3", "count": 10},
+      {"id": "4001", "type": "GOLD", "name": "龙门币", "count": 100000}
+    ]
+  },
+  {
+    "id": "GP_Condition_3",
+    "name": "新人适应补给包",
+    "category": "签到",
+    "source": "open_server_table.json · new_bp_g_1",
+    "note": "一次发放七天签到物品，不修改签到进度。",
+    "start": 1775516400,
+    "end": 1777579199,
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "name": "至纯源石", "count": 1},
+      {"id": "voucher_5chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "name": "自助芯片印刻仪", "count": 1},
+      {"id": "2002", "type": "CARD_EXP", "name": "初级作战记录", "count": 50},
+      {"id": "4003", "type": "DIAMOND_SHD", "name": "合成玉", "count": 600},
+      {"id": "3302", "type": "MATERIAL", "name": "技巧概要·卷2", "count": 30},
+      {"id": "2003", "type": "CARD_EXP", "name": "中级作战记录", "count": 20},
+      {"id": "3303", "type": "MATERIAL", "name": "技巧概要·卷3", "count": 10},
+      {"id": "4001", "type": "GOLD", "name": "龙门币", "count": 80000}
+    ]
+  },
+  {
+    "id": "GP_Condition_5",
+    "name": "归航同步礼盒",
+    "category": "签到",
+    "source": "open_server_table.json · return_bp_60_g_1",
+    "note": "一次发放七天签到物品，不修改签到进度。",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "name": "至纯源石", "count": 1},
+      {"id": "voucher_5chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "name": "自助芯片印刻仪", "count": 1},
+      {"id": "2003", "type": "CARD_EXP", "name": "中级作战记录", "count": 10},
+      {"id": "4003", "type": "DIAMOND_SHD", "name": "合成玉", "count": 600},
+      {"id": "advanced_material_voucher_perm", "type": "MATERIAL_ISSUE_VOUCHER", "name": "高级材料提货券", "count": 5},
+      {"id": "4003", "type": "DIAMOND_SHD", "name": "合成玉", "count": 200},
+      {"id": "3303", "type": "MATERIAL", "name": "技巧概要·卷3", "count": 8},
+      {"id": "4001", "type": "GOLD", "name": "龙门币", "count": 60000}
+    ]
+  },
+  {
+    "id": "GP_Condition_1",
+    "name": "归航适应礼盒",
+    "category": "签到",
+    "source": "open_server_table.json · return_bp_g_1",
+    "note": "一次发放七天签到物品，不修改签到进度。",
+    "items": [
+      {"id": "4002", "type": "DIAMOND", "name": "至纯源石", "count": 1},
+      {"id": "voucher_5chipPackage", "type": "OPTIONAL_VOUCHER_PICK", "name": "自助芯片印刻仪", "count": 1},
+      {"id": "2002", "type": "CARD_EXP", "name": "初级作战记录", "count": 20},
+      {"id": "4003", "type": "DIAMOND_SHD", "name": "合成玉", "count": 600},
+      {"id": "3302", "type": "MATERIAL", "name": "技巧概要·卷2", "count": 10},
+      {"id": "2003", "type": "CARD_EXP", "name": "中级作战记录", "count": 10},
+      {"id": "3303", "type": "MATERIAL", "name": "技巧概要·卷3", "count": 8},
+      {"id": "4001", "type": "GOLD", "name": "龙门币", "count": 50000}
+    ]
+  }
+]

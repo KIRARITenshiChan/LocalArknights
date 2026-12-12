@@ -52,8 +52,11 @@
         "tGroup": "group_tr_75",
         "tAllOpen": "group_tr_all_12"
     },
+    "char": {
+        "disableEquipUlk": false
+    },
     "basement": {
-        "produceSpeed": 1000
+        "produceSpeed": 1
     },
     "building": {
         "tradingOrderBaseSeconds": 3600

@@ -46,7 +46,7 @@ public class processArray {
         if (isNew) {
             // instId 直接用 charId 里的编号（char_151_myrtle → 151），和 gacha 一致
             charInstId = extractInstId(charId, chars);
-            chars.put(String.valueOf(charInstId), createNewCharacter(charId, charInstId));
+            chars.put(String.valueOf(charInstId), createNewCharacter(user, charId, charInstId));
             putCurCharInstId(troop, charInstId);
 
             // 基建数据
@@ -126,7 +126,7 @@ public class processArray {
         return item;
     }
 
-    private static JSONObject createNewCharacter(String charId, int instId) {
+    public static JSONObject createNewCharacter(JSONObject user, String charId, int instId) {
         JSONObject charInfo = ArknightsApplication.characterJson.getJSONObject(charId);
 
         JSONArray skills = new JSONArray();
@@ -142,7 +142,8 @@ public class processArray {
             String phase = unlockCond != null ? unlockCond.getString("phase") : "";
             // unlockCond.phase 可能是 "PHASE_0"
             newSkill.put("unlock", (phase == null || phase.isEmpty()
-                    || ArknightsApplication.getCharPhase(phase) == 0) ? 1 : 0);
+                    || ArknightsApplication.getCharPhase(phase) == 0)
+                    && (unlockCond == null || unlockCond.getIntValue("level") <= 1) ? 1 : 0);
             skills.add(newSkill);
         }
 
@@ -160,10 +161,8 @@ public class processArray {
         charData.put("skills", skills);
         charData.put("currentEquip", null);
         charData.put("equip", createEquipSlots(charId));
-        // 语音语种跟随干员表（国服是 CN_MANDARIN），不能写死 JP
-        JSONObject typeDict = ArknightsApplication.charwordTable.getJSONObject("charDefaultTypeDict");
-        charData.put("voiceLan", typeDict == null ? null : typeDict.getString(charId));
-        charData.put("defaultSkillIndex", skills.isEmpty() ? -1 : 0);
+        OperatorDefaults.setVoice(user, charData);
+        OperatorDefaults.selectSkill(charData);
         // 星标（客户端 PlayerCharacter.starMark，int 枚举）；gacha 的语义：有技能 = 0，没有 = -1
         charData.put("starMark", skills.isEmpty() ? -1 : 0);
         return charData;
@@ -499,17 +498,9 @@ public class processArray {
             return modified;
         }
         else if (T == 2) {
-            if (inventory.getInteger(id) != null) {
-                int counts = inventory.getInteger(id);
-                count = count + counts;
-                inventory.put(id, count);
-                mergeNode(modified, "inventory", inventoryChanged);
-                return modified;
-            } else {
-                inventoryChanged.put(id, count);
-                mergeNode(modified, "inventory", inventoryChanged);
-                return modified;
-            }
+            inventoryChanged.put(id, Math.addExact(inventory.getIntValue(id), count));
+            mergeNode(modified, "inventory", inventoryChanged);
+            return modified;
         }
         else if (T == 3) {
             // 各种票券：统一映射到 status 里的对应字段
@@ -523,7 +514,7 @@ public class processArray {
             if (TKT == 2) {
                 if (isExist(id, consumable)){
                     JSONObject A = consumable.getJSONObject(id);
-                    JSONObject B = getInnerObject(A);
+                    JSONObject B = (JSONObject) getInnerObject(A).clone();
                     int counts = B.getInteger("count");
                     count = count + counts;
                     int me = getInnerNumber(A);
@@ -558,7 +549,7 @@ public class processArray {
         } else if(T == 5){
             if (isExist(id, consumable)){
                 JSONObject A = consumable.getJSONObject(id);
-                JSONObject B = getInnerObject(A);
+                JSONObject B = (JSONObject) getInnerObject(A).clone();
                 int counts = B.getInteger("count");
                 count = count + counts;
                 int me = getInnerNumber(A);
@@ -570,7 +561,7 @@ public class processArray {
                 int me = nextItemNumber(consumable);
                 JSONObject A = new JSONObject();
                 A.put("count", count);
-                A.put("ts", -1);
+                A.put("ts", defaultConsumableTs(id, type));
                 JSONObject C = new JSONObject();
                 C.put(String.valueOf(me), A);
                 consumableChanged.put(id, C);
@@ -598,8 +589,8 @@ public class processArray {
             String cardId = com.hypergryph.arknights.core.monthlycard.MonthlyCard.currentCardId();
             mergeNode(modified, "status", com.hypergryph.arknights.core.monthlycard.MonthlyCard
                     .planStatusDelta(user, cardId, nowTs));
-            mergeNode(modified, "inventory", com.hypergryph.arknights.core.monthlycard.MonthlyCard
-                    .planInventoryDelta(user, cardId, nowTs));
+            mergeNode(modified, "consumable", com.hypergryph.arknights.core.monthlycard.MonthlyCard
+                    .planConsumableDelta(user, cardId, nowTs));
             return modified;
         }
         else if(T == 9){
@@ -717,11 +708,6 @@ public class processArray {
             String ticketField = ticketStatusField(type);
             if (ticketField != null) {
                 user.getJSONObject("status").put(ticketField, status.getIntValue(ticketField) + count);
-                return user;
-            }
-            if ("TKT_GACHA_PRSV".equals(type)) {
-                // 采购凭证十连券之类，存在 inventory 里
-                user.getJSONObject("inventory").put(id, inventory.getIntValue(id) + count);
                 return user;
             }
             int TKT = resolveTKT(type);

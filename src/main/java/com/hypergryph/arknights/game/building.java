@@ -67,7 +67,8 @@ public class building {
                 JSONObject mainline = userData.getJSONObject("mainline");
                 JSONObject shop = userData.getJSONObject("shop");
                 JSONObject nameCardStyle = userData.getJSONObject("nameCardStyle");
-                building =userData.getJSONObject("building");
+                advanceBuildingTime(userData, ArknightsApplication.getTimestamp());
+                building = userData.getJSONObject("building");
                 JSONObject buildingRoom = new JSONObject();
                 buildingRoom = userData.getJSONObject("building").getJSONObject("rooms");
                 building.put("rooms", buildingRoom);
@@ -254,21 +255,12 @@ public class building {
             if (ids == null) {
                 continue;
             }
-            JSONArray kept = new JSONArray();
             for (int i = 0; i < ids.size(); i++) {
                 Integer v = ids.getInteger(i);
-                if (v == null || v <= 0) {
+                if (v == null || v == 0 || (v > 0 && chars != null && !chars.containsKey(v.toString()))) {
+                    ids.set(i, -1); // Empty slots still occupy an index, especially in training rooms.
                     changed = true;
-                    continue;
                 }
-                if (chars != null && chars.getJSONObject(String.valueOf(v)) == null) {
-                    changed = true;
-                    continue;
-                }
-                kept.add(v);
-            }
-            if (changed) {
-                slot.put("charInstIds", kept);
             }
         }
         return changed;
@@ -323,58 +315,9 @@ public class building {
         }
 
         JSONObject rooms = building.getJSONObject("rooms");
-        JSONObject manu = rooms == null ? null : rooms.getJSONObject("MANUFACTURE");
         JSONObject slots = building.getJSONObject("roomSlots");
-        if (manu != null && !manu.isEmpty()) {
-            for (String slotId : new ArrayList<>(manu.keySet())) {
-                JSONObject node = manu.getJSONObject(slotId);
-                if (node == null) {
-                    continue;
-                }
-                long persistedLast = node.getLongValue("lastUpdateTime");
-                int beforeOut = node.getIntValue("outputSolutionCnt");
-                int beforeState = node.getIntValue("state");
-
-                int level = 1;
-                JSONObject slot = slots == null ? null : slots.getJSONObject(slotId);
-                if (slot != null) {
-                    level = Math.max(1, slot.getIntValue("level"));
-                }
-                advanceManufacture(node, level, now);
-
-                boolean produced = node.getIntValue("outputSolutionCnt") != beforeOut;
-                boolean stateChanged = node.getIntValue("state") != beforeState;
-                if (produced || stateChanged) {
-                    dirty = true;
-                } else if (node.getIntValue("state") == 1 && now - persistedLast >= 5) {
-                    dirty = true;
-                }
-            }
-        }
-
-        JSONObject trade = rooms == null ? null : rooms.getJSONObject("TRADING");
-        if (trade != null && !trade.isEmpty()) {
-            for (String slotId : new ArrayList<>(trade.keySet())) {
-                JSONObject node = trade.getJSONObject(slotId);
-                if (node == null) {
-                    continue;
-                }
-                int level = 1;
-                JSONArray slotChars = null;
-                JSONObject slot = slots == null ? null : slots.getJSONObject(slotId);
-                if (slot != null) {
-                    level = Math.max(1, slot.getIntValue("level"));
-                    slotChars = slot.getJSONArray("charInstIds");
-                }
-                if (advanceTrading(node, level, now, slotChars)) {
-                    dirty = true;
-                }
-            }
-        }
-
-        if (repairRoomData(userData) > 0) {
-            dirty = true;
-        }
+        dirty |= repairRoomData(userData) > 0;
+        dirty |= !advanceProduction(building, now).isEmpty();
 
         JSONObject meetingRooms = rooms == null ? null : rooms.getJSONObject("MEETING");
         if (meetingRooms != null && !meetingRooms.isEmpty()) {
@@ -852,28 +795,61 @@ public class building {
     private static double basementProduceSpeed() {
         try {
             double v = ArknightsApplication.serverConfig.getJSONObject("basement").getDoubleValue("produceSpeed");
-            return v > 0 ? v : 1.0;
+            return Double.isFinite(v) && v > 0 ? v : 1.0;
         } catch (Exception e) {
             return 1.0;
         }
     }
 
-    private static void advanceManufacture(JSONObject node, int level, long now) {
+    private static boolean hasStaff(JSONArray ids) {
+        for (int i = 0; ids != null && i < ids.size(); i++) {
+            if (ids.getIntValue(i) > 0) return true;
+        }
+        return false;
+    }
+
+    // Only advance built production rooms. Do not let time spent unstaffed count after a shift change.
+    static JSONObject advanceProduction(JSONObject building, long now) {
+        JSONObject delta = new JSONObject(true);
+        JSONObject slots = building == null ? null : building.getJSONObject("roomSlots");
+        if (slots != null) for (String id : slots.keySet()) advanceRoom(building, id, now, delta);
+        return delta;
+    }
+
+    private static void advanceRoom(JSONObject building, String id, long now, JSONObject delta) {
+        JSONObject slots = building.getJSONObject("roomSlots");
+        JSONObject slot = slots == null ? null : slots.getJSONObject(id);
+        if (slot == null || slot.getIntValue("state") != 2) return;
+        String type = slot.getString("roomId");
+        if (!"TRADING".equals(type) && !"MANUFACTURE".equals(type)) return;
+        loadLayout();
+        JSONObject rooms = building.getJSONObject("rooms");
+        JSONObject bucket = rooms == null ? null : rooms.getJSONObject(type);
+        if (bucket == null) return;
+        int level = Math.max(1, slot.getIntValue("level"));
+        JSONObject node = bucket.getJSONObject(id);
         if (node == null) {
-            return;
+            node = defaultRoomData(type, level, now);
+            bucket.put(id, node);
         }
+        JSONArray ids = slot.getJSONArray("charInstIds");
+        if ("TRADING".equals(type)) advanceTrading(node, level, now, ids);
+        else advanceManufacture(node, level, now, hasStaff(ids));
+        if (delta != null) {
+            if (delta.getJSONObject(type) == null) delta.put(type, new JSONObject(true));
+            delta.getJSONObject(type).put(id, node);
+        }
+    }
+
+    static void advanceManufacture(JSONObject node, int level, long now, boolean staffed) {
         long last = node.getLongValue("lastUpdateTime");
-        if (last <= 0 || last > now) {
-            node.put("lastUpdateTime", now);
-            node.put("processPoint", 0.0);
-            return;
+        JSONObject buff = node.getJSONObject("buff");
+        if (buff == null) {
+            buff = new JSONObject(true);
+            node.put("buff", buff);
         }
-
-        if (node.getIntValue("state") != 1) {
-            node.put("lastUpdateTime", now);
-            return;
-        }
-
+        double rate = basementProduceSpeed();
+        buff.put("speed", rate - 1.0);
         int capacity = node.getIntValue("capacity");
         if (capacity <= 0) {
             capacity = manufactOutputCapacity(level);
@@ -881,17 +857,14 @@ public class building {
         int remain = node.getIntValue("remainSolutionCnt");
         int output = node.getIntValue("outputSolutionCnt");
 
-        double bonus = 0;
-        JSONObject buff = node.getJSONObject("buff");
-        if (buff == null) {
-            buff = new JSONObject(true);
-            node.put("buff", buff);
+        node.put("capacity", capacity);
+        boolean running = staffed && remain > 0 && output < capacity && node.getString("formulaId") != null;
+        if (!running || node.getIntValue("state") != 1 || last <= 0 || last > now) {
+            node.put("lastUpdateTime", now);
+            node.put("state", running ? 1 : 0);
+            return;
         }
-
-        double produceSpeed = basementProduceSpeed();
-        buff.put("speed", produceSpeed - 1.0);
-        bonus = buff.getDoubleValue("speed");
-        double speed = manufactBaseSpeed(level) * (1.0 + bonus);
+        double speed = manufactBaseSpeed(level) * rate;
         double costPoint = manufactCostPoint(node.getString("formulaId"));
 
         double save = node.getDoubleValue("saveTime") + (now - last) * speed;
@@ -1060,7 +1033,8 @@ public class building {
             if ("MANUFACTURE".equals(roomType)) {
                 int cap = manufactOutputCapacity(level);
                 if (node == null) {
-                    bucket.put(slotId, defaultRoomData(roomType, level, now));
+                    node = defaultRoomData(roomType, level, now);
+                    bucket.put(slotId, node);
                     fixed++;
                     ArknightsApplication.LOGGER.info("[building] 补建制?站数据 {} (capacity={})", slotId, cap);
                 } else if (node.getIntValue("capacity") <= 0) {
@@ -1070,14 +1044,6 @@ public class building {
                     }
                     fixed++;
                     ArknightsApplication.LOGGER.info("[building] ??制?站 {} 仓库容量 ?{}", slotId, cap);
-                } else if (node.getIntValue("state") == 0
-                        && node.getIntValue("remainSolutionCnt") > 0
-                        && node.getIntValue("outputSolutionCnt") == 0
-                        && node.getLongValue("saveTime") == 0) {
-                    node.put("state", 1);           // RUN
-                    node.put("lastUpdateTime", now);
-                    fixed++;
-                    ArknightsApplication.LOGGER.info("[building] ??制?站 {} 状??STOP ?RUN", slotId);
                 }
 
                 JSONObject manuBuff = node.getJSONObject("buff");
@@ -1644,14 +1610,6 @@ public class building {
         return n;
     }
 
-    private static JSONArray makeTradingOrders(int count) {
-        JSONArray stock = new JSONArray();
-        for (int i = 1; i <= count; i++) {
-            stock.add(makeOneTradingOrder(i));
-        }
-        return stock;
-    }
-
     private static JSONObject makeOneTradingOrder(int instId) {
         JSONObject order = new JSONObject(true);
         order.put("instId", instId);
@@ -1695,9 +1653,17 @@ public class building {
         return true;
     }
 
-    private static boolean advanceTrading(JSONObject node, int level, long now, JSONArray charInstIds) {
+    static boolean advanceTrading(JSONObject node, int level, long now, JSONArray charInstIds) {
         JSONObject buff = node.getJSONObject("buff");
-        double charSpeed = buff == null ? 0.0 : buff.getDoubleValue("speed");
+        if (buff == null) {
+            buff = tradingBuff();
+            node.put("buff", buff);
+        }
+        double charSpeed = buff.getDoubleValue("speed");
+        if (!Double.isFinite(charSpeed) || charSpeed <= -1.0) {
+            charSpeed = 0;
+            buff.put("speed", 0);
+        }
         double orderSpeed = 1.0;
         try {
             orderSpeed = TRADING_DATA.getJSONArray("phases")
@@ -1720,7 +1686,11 @@ public class building {
         long last = node.getLongValue("lastUpdateTime");
         boolean dirty = changed;
 
-        if (stock.size() >= limit) {
+        node.put("stockLimit", limit);
+        if (stock.size() >= limit || !hasStaff(charInstIds)) {
+            if (stock.size() >= limit) node.remove("pausedOrderSeconds");
+            else if (node.getIntValue("state") == 1 && node.getLongValue("completeWorkTime") > now)
+                node.put("pausedOrderSeconds", node.getLongValue("completeWorkTime") - now);
             dirty |= setTradingState(node, 0);
             for (String k : new String[]{"next", "display"}) {
                 if (node.containsKey(k)) {
@@ -1748,8 +1718,10 @@ public class building {
 
         long complete = node.getLongValue("completeWorkTime");
         if (complete <= 0 || complete > now + need * 2) {
-            complete = now + need;
+            long paused = node.getLongValue("pausedOrderSeconds");
+            complete = now + (paused > 0 ? Math.min(need, paused) : need);
         }
+        node.remove("pausedOrderSeconds");
 
         int maxInst = 0;
         for (int i = 0; i < stock.size(); i++) {
@@ -1809,8 +1781,10 @@ public class building {
                 self = new JSONObject(true);
                 apCost.put("self", self);
             }
+            self.clear();
             if (charInstIds != null) {
                 for (int i = 0; i < charInstIds.size(); i++) {
+                    if (charInstIds.getIntValue(i) <= 0) continue;
                     String id = String.valueOf(charInstIds.get(i));
                     if (!self.containsKey(id)) {
                         self.put(id, 25);
@@ -1901,7 +1875,7 @@ public class building {
             r.put("strategy", "O_GOLD");
             r.put("stockLimit", limit);
             r.put("apCost", 0);
-            r.put("stock", makeTradingOrders(limit));
+            r.put("stock", new JSONArray());
             r.put("buff", tradingBuff());
         } else if ("POWER".equals(roomType)) {
             JSONObject gbuff = new JSONObject(true);
@@ -4303,6 +4277,7 @@ public class building {
         java.util.Set<String> touchedSlots = new java.util.LinkedHashSet<>();
         java.util.Set<String> touchedTraining = new java.util.LinkedHashSet<>();
 
+        advanceRoom(building, roomSlotId, now, null);
         JSONArray oldIds = slot.getJSONArray("charInstIds");
         
         if (!wanted.isEmpty()) {
@@ -4319,6 +4294,7 @@ public class building {
                 for (int i = 0; i < otherChars.size(); i++) {
                     Integer v = otherChars.getInteger(i);
                     if (v != null && v > 0 && wanted.contains(v)) {
+                        if (!touched) advanceRoom(building, otherId, now, null);
                         otherChars.set(i, -1);
                         touched = true;
                     }
@@ -4374,7 +4350,7 @@ public class building {
         slot.put("charInstIds", padded);
         touchedSlots.add(roomSlotId);
 
-        JSONObject trainingRoomsDelta = null;
+        JSONObject changedRooms = new JSONObject(true);
         if ("TRAINING".equals(roomId)) {
             JSONObject rooms = building.getJSONObject("rooms");
             if (rooms == null) {
@@ -4439,6 +4415,7 @@ public class building {
                     roomSlotId, trainerId, traineeId);
         }
 
+        for (String id : touchedSlots) advanceRoom(building, id, now, changedRooms);
         userDao.setUserData(account.getUid(), userData);
 
         JSONObject slotsDelta = new JSONObject(true);
@@ -4462,17 +4439,15 @@ public class building {
                     }
                 }
                 if (!trainingDelta.isEmpty()) {
-                    JSONObject roomsDelta = new JSONObject(true);
-                    roomsDelta.put("TRAINING", trainingDelta);
-                    trainingRoomsDelta = roomsDelta;
+                    changedRooms.put("TRAINING", trainingDelta);
                 }
             }
         }
 
         JSONObject buildingDelta = new JSONObject(true);
         buildingDelta.put("roomSlots", slotsDelta);
-        if (trainingRoomsDelta != null) {
-            buildingDelta.put("rooms", trainingRoomsDelta);
+        if (!changedRooms.isEmpty()) {
+            buildingDelta.put("rooms", changedRooms);
         }
         if (!charsDelta.isEmpty()) {
             buildingDelta.put("chars", charsDelta);
@@ -4532,6 +4507,11 @@ public class building {
         }
 
         long now = ArknightsApplication.getTimestamp();
+        advanceRoom(building, roomSlotId, now, null);
+        if (!java.util.Objects.equals(targetFormulaId, node.getString("formulaId"))) {
+            node.put("saveTime", 0L);
+            node.put("processPoint", 0.0);
+        }
         node.put("formulaId", targetFormulaId);
         int cnt = solutionCount;
         if (cnt <= 0) {
@@ -4552,6 +4532,7 @@ public class building {
         }
         double ps = basementProduceSpeed();
         manuBuff.put("speed", ps - 1.0);
+        advanceRoom(building, roomSlotId, now, null);
 
         userDao.setUserData(account.getUid(), userData);
 
@@ -4613,11 +4594,10 @@ public class building {
             return result;
         }
 
+        long deliveryTime = ArknightsApplication.getTimestamp();
+        advanceRoom(building, slotId, deliveryTime, null);
         JSONArray stock = node.getJSONArray("stock");
-        if (stock == null) {
-            stock = new JSONArray();
-            node.put("stock", stock);
-        }
+        if (stock == null) stock = new JSONArray();
 
         int orderIndex = -1;
         JSONObject order = null;
@@ -4686,7 +4666,7 @@ public class building {
         }
 
         stock.remove(orderIndex);
-        node.put("lastUpdateTime", ArknightsApplication.getTimestamp());
+        advanceRoom(building, slotId, deliveryTime, null);
 
         com.hypergryph.arknights.core.function.MissionHelper.addProgress(userData, "DeliveryOrder", 1);
         userDao.setUserData(account.getUid(), userData);
@@ -4777,7 +4757,9 @@ public class building {
         JSONObject statusDelta = new JSONObject(true);
         long goldDelta = 0;
 
+        long deliveryTime = ArknightsApplication.getTimestamp();
         for (String slotId : targets) {
+            advanceRoom(building, slotId, deliveryTime, null);
             JSONObject node = trading.getJSONObject(slotId);
             if (node == null) {
                 continue;
@@ -4840,10 +4822,7 @@ public class building {
             }
 
             node.put("stock", remain);
-            if (remain.isEmpty()) {
-                node.remove("completeWorkTime");
-            }
-            node.put("lastUpdateTime", ArknightsApplication.getTimestamp());
+            advanceRoom(building, slotId, deliveryTime, null);
             if (!gains.isEmpty()) {
                 delivered.put(slotId, gains);
             }
@@ -4947,7 +4926,7 @@ public class building {
             JSONObject slot = roomSlots.getJSONObject(slotId);
             int level = slot == null ? 1 : Math.max(1, slot.getIntValue("level"));
 
-            advanceManufacture(node, level, now);
+            advanceRoom(building, slotId, now, null);
 
             int out = node.getIntValue("outputSolutionCnt");
             if (out > 0) {
@@ -4967,10 +4946,7 @@ public class building {
                 node.put("outputSolutionCnt", 0);
             }
 
-            if (node.getIntValue("remainSolutionCnt") > 0 && node.getIntValue("state") == 0) {
-                node.put("state", 1);           // RUN
-                node.put("lastUpdateTime", now);
-            }
+            advanceRoom(building, slotId, now, null);
             slotsDelta.put(slotId, node.clone());
         }
 

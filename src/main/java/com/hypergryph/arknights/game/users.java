@@ -118,13 +118,31 @@ public class users {
     public JSONObject bindBirthday(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
         String clientIp = ArknightsApplication.getIpAddr(request);
         LOGGER.info("[/" + clientIp + "] /user/bindBirthday");
-        if (checkAccount(secret)) {
-            LOGGER.info(JsonBody);
+        if (!checkAccount(secret)) return createError(secret, response);
+        JSONObject result = new JSONObject(true);
+        try {
+            java.time.MonthDay date = java.time.MonthDay.of(
+                    Integer.parseInt(JsonBody.getString("month")), Integer.parseInt(JsonBody.getString("day")));
+            Account account = userDao.queryAccountBySecret(secret).get(0);
+            JSONObject user = JSONObject.parseObject(account.getUser());
+            JSONObject birthday = new JSONObject(true);
+            birthday.put("month", date.getMonthValue());
+            birthday.put("day", date.getDayOfMonth());
+            user.getJSONObject("status").put("birthday", birthday);
+            userDao.setUserData(account.getUid(), user);
+            JSONObject status = new JSONObject(true);
+            status.put("birthday", birthday);
+            JSONObject modified = new JSONObject(true);
+            modified.put("status", status);
+            JSONObject delta = new JSONObject(true);
+            delta.put("modified", modified);
+            delta.put("deleted", new JSONObject(true));
+            result.put("playerDataDelta", delta);
+            result.put("result", 0);
+        } catch (java.time.DateTimeException | NumberFormatException invalidDate) {
+            result.put("result", 1);
         }
-        else {
-            createError(secret, response);
-        }
-        return null;
+        return result;
     }
 
     @PostMapping(
@@ -448,13 +466,16 @@ public class users {
             JSONArray subscriptionRewards;
             JSONObject subStatusDelta = new JSONObject();
             JSONObject subInventoryDelta = new JSONObject();
+            JSONObject subConsumableDelta = new JSONObject();
             try {
                 String statusBefore = status.toJSONString();
                 String inventoryBefore = inventory == null ? "{}" : inventory.toJSONString();
+                String consumableBefore = userData.getString("consumable");
                 subscriptionRewards = grantDailyBonus(userData,
                                 currentCardId());
                 subStatusDelta = diff(statusBefore, status);
                 subInventoryDelta = diff(inventoryBefore, inventory);
+                subConsumableDelta = diff(consumableBefore, userData.getJSONObject("consumable"));
                 if (!subStatusDelta.isEmpty()) {
                     for (String key : subStatusDelta.keySet()) {
                         changedStatus.put(key, subStatusDelta.get(key));
@@ -470,6 +491,7 @@ public class users {
             playerDataDelta.put("deleted", new JSONObject(true));
             JSONObject modified = new JSONObject();
             modified.put("checkIn", changedSignIn);
+            if (!subConsumableDelta.isEmpty()) modified.put("consumable", subConsumableDelta);
             if (!subInventoryDelta.isEmpty()) {
                 modified.put("inventory", subInventoryDelta);
             }
@@ -640,7 +662,6 @@ public class users {
     public JSONObject createAppProduct(@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
         String clientIp = ArknightsApplication.getIpAddr(request);
         LOGGER.info("[/" + clientIp + "] /user/pay/order/v2/create/app_product");
-        LOGGER.info("createAppProduct:" + JsonBody);
         String secret = JsonBody.getString("token");
         if (checkAccount(secret)) {
             JSONObject result = new JSONObject(true);
@@ -648,8 +669,9 @@ public class users {
             JSONArray payment = new JSONArray();
             JSONObject alipay = new JSONObject();
             JSONObject wechat = new JSONObject();
-            String orderId = orderIdDao.queryOrderIdBtSecret(secret);
             JSONObject order = orderIdDao.queryAllBySecret(secret);
+            if (order == null) return missingOrder();
+            String orderId = order.getString("order_id");
             int price = order.getInteger("price");
             String productName = order.getString("product_name");
             data.put("orderId", orderId);
@@ -676,63 +698,30 @@ public class users {
         }
     }
 
-    @PostMapping(
-            value = "/pay/order/v2/create/app_product/alipay",
-            produces = "application/json;charset=UTF-8"
-    )
-    public JSONObject createBillByAlipay(@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        LOGGER.info("[/" + clientIp + "] /user/pay/order/v2/create/app_product/alipay");
-        String secret = JsonBody.getString("token");
-        if (checkAccount(secret)) {
-            String qrCodeURL = "https://www.bilibili.com/video/BV1GJ411x7h7?vd_source=20f25237f2fb61a571818a58c8769fc9";
-            JSONObject result = new JSONObject();
-            JSONObject data = new JSONObject();
-            JSONObject extension = new JSONObject();
-            String orderId = orderIdDao.queryOrderIdBtSecret(JsonBody.getString("token"));
-            extension.put("qrCodeUrl", qrCodeURL);
-            data.put("extension", extension);
-            data.put("billOrderId", orderId);
-            data.put("expireTime", 600);
-            result.put("data", data);
-            result.put("msg", "ok");
-            result.put("status", 0);
-            result.put("type", "A");
-            return result;
-        }
-        else {
-            return createError(secret, response);
-        }
+    @PostMapping({"/pay/order/v2/create/app_product/alipay", "/pay/order/v2/create/app_product/wechat"})
+    public JSONObject localBill(@RequestBody JSONObject body, HttpServletResponse response) {
+        String secret = body.getString("token");
+        if (!checkAccount(secret)) return createError(secret, response);
+        String id = orderIdDao.queryOrderIdBtSecret(secret);
+        if (id == null) return missingOrder();
+        JSONObject extension = new JSONObject(true);
+        extension.put("qrCodeUrl", "LOCAL SIMULATION ONLY - NO PAYMENT");
+        JSONObject data = new JSONObject(true);
+        data.put("extension", extension);
+        data.put("billOrderId", id);
+        data.put("expireTime", 600);
+        JSONObject result = new JSONObject(true);
+        result.put("data", data);
+        result.put("msg", "本地模拟，无需扫码");
+        result.put("status", 0);
+        result.put("type", "A");
+        return result;
     }
 
-    @PostMapping(
-            value = "/pay/order/v2/create/app_product/wechat",
-            produces = "application/json;charset=UTF-8"
-    )
-    public JSONObject createBillByWeChat(@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        LOGGER.info("[/" + clientIp + "] /user/pay/order/v2/create/app_product/wechat");
-        String secret = JsonBody.getString("token");
-        if (checkAccount(secret)) {
-            List<Account> Accounts = userDao.queryAccountBySecret(secret);
-            Long uid = ((Account) Accounts.get(0)).getUid();
-            String qrCodeURL = "https://www.bilibili.com/video/BV1GJ411x7h7?vd_source=20f25237f2fb61a571818a58c8769fc9";
-            JSONObject result = new JSONObject();
-            JSONObject data = new JSONObject();
-            JSONObject extension = new JSONObject();
-            String orderId = orderIdDao.queryOrderIdBtSecret(JsonBody.getString("token"));
-            extension.put("qrCodeUrl", qrCodeURL);
-            data.put("extension", extension);
-            data.put("billOrderId", orderId);
-            data.put("expireTime", 600);
-            result.put("data", data);
-            result.put("msg", "ok");
-            result.put("status", 0);
-            result.put("type", "A");
-            return result;
-        }
-        else {
-            return createError(secret, response);
-        }
+    private static JSONObject missingOrder() {
+        JSONObject result = new JSONObject(true);
+        result.put("status", 1);
+        result.put("msg", "未找到本地模拟订单");
+        return result;
     }
 }

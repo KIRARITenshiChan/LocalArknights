@@ -142,7 +142,12 @@ public class account {
         //String secret = ArknightsApplication.getSecretByIP(clientIp);
         long uid = userDao.queryUidBySecret(secret);
         if (checkAccount(secret)) {
-            // **查询数据库**
+            // Recover a completed local order if the client disconnected before polling.
+            try {
+                if (!com.hypergryph.arknights.core.dao.orderIdDao.pending(secret).isEmpty()) pay.settle(secret, null);
+            } catch (RuntimeException ex) {
+                LOGGER.warn("[pay] 本地订单暂未结算，保留待重试，uid={}", uid);
+            }
             List<Account> accounts = userDao.queryAccountBySecret(secret);
             // **获取用户数据**
             Account user = accounts.get(0);
@@ -324,6 +329,7 @@ public class account {
 
             try {
                 int fixedRooms = com.hypergryph.arknights.game.building.repairAutoRooms(UserSyncData);
+                building.advanceProduction(UserSyncData.getJSONObject("building"), ArknightsApplication.getTimestamp());
                 if (fixedRooms > 0) {
                     LOGGER.info("[building] syncData 修复自动房间槽 {} 个", fixedRooms);
                 }
@@ -339,6 +345,7 @@ public class account {
             }
 
             try {
+                com.hypergryph.arknights.core.work.OperatorDefaults.repair(UserSyncData);
                 userDao.setUserData(uid, UserSyncData);
             } catch (Exception e) {
                 LOGGER.error("写入用户数据失败, UID: " + uid, e);
@@ -471,8 +478,14 @@ public class account {
                 JSONObject userData = JSONObject.parseObject(account.getUser());
                 boolean changed = com.hypergryph.arknights.core.function.MissionHelper
                         .resetPeriodicalMissions(userData);
+                JSONObject production = building.advanceProduction(userData.getJSONObject("building"), now);
+                if (!production.isEmpty()) {
+                    JSONObject update = new JSONObject(true);
+                    update.put("rooms", production);
+                    modified.put("building", update);
+                }
+                if (changed || !production.isEmpty()) userDao.setUserData(account.getUid(), userData);
                 if (changed) {
-                    userDao.setUserData(account.getUid(), userData);
                     modified.put("mission", userData.getJSONObject("mission"));
                     LOGGER.info("[syncPushMessage] 每日/每周任务已重置并推送");
                 }

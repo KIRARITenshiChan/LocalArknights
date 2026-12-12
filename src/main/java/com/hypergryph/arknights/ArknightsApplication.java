@@ -150,6 +150,7 @@ public class ArknightsApplication {
             orderIdDao.insertTable();
             LOGGER.info("订单数据库不存在，已生成");
         }
+        orderIdDao.ensureReceiptTable();
 
         if(userDao.tableExists("autochessRoom").isEmpty()) {
             autochessRoomDao.insertTable();
@@ -215,10 +216,10 @@ public class ArknightsApplication {
         }
         return switch (item_type.trim().toUpperCase(Locale.ROOT)) {
             case "GOLD" -> 1;
-            case "CARD_EXP", "MATERIAL" -> 2;
+            case "CARD_EXP", "MATERIAL", "EPGS_COIN", "REP_COIN", "EXTERMINATION_AGENT", "TKT_GACHA_PRSV" -> 2;
             case "TKT_RECRUIT", "TKT_INST_FIN", "TKT_GACHA", "CLASSIC_TKT_GACHA_10", "TKT_GACHA_10",
                  "EXCLUSIVE_TKT_GACHA", "EXCLUSIVE_TKT_GACHA_10",
-                 "CLASSIC_TKT_GACHA", "TKT_GACHA_PRSV", "TKT_TRY" -> 3;
+                 "CLASSIC_TKT_GACHA", "TKT_TRY" -> 3;
             case "LGG_SHD", "HGG_SHD" -> 4;
             case "VOUCHER_PICK", "OPTIONAL_VOUCHER_PICK", "MATERIAL_ISSUE_VOUCHER", "VOUCHER_LEVELMAX_5",
                  "VOUCHER_ELITE_II_5", "VOUCHER_ELITE_II_4", "VOUCHER_ELITE_II_6", "RENAMING_CARD", "AP_SUPPLY" -> 5;

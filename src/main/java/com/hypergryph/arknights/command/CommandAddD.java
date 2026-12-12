@@ -1,12 +1,9 @@
 package com.hypergryph.arknights.command;
 
-import com.alibaba.fastjson.JSONObject;
-import com.hypergryph.arknights.core.dao.userDao;
-import com.hypergryph.arknights.core.pojo.Account;
+import com.hypergryph.arknights.gm.GrantService;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.util.List;;
 
 public class CommandAddD extends CommandBase {
     private static final Logger LOGGER = LogManager.getLogger();
@@ -65,7 +62,7 @@ public class CommandAddD extends CommandBase {
             // 执行添加
             boolean success = addDiamond(uid, amount);
             if (success) {
-                LOGGER.info("源石添加成功: UID={}, 数量={},请重新登录", uid, amount);
+                LOGGER.info("源石添加成功: UID={}, 数量={},等待下次同步", uid, amount);
             } else {
                 LOGGER.error("源石添加失败: UID={}, 数量={}", uid, amount);
             }
@@ -77,28 +74,8 @@ public class CommandAddD extends CommandBase {
             LOGGER.error("执行 addD 命令失败", e);
         }
     }
-    private boolean addDiamond(long uid, int amount){
-        try {
-                // 通过 UID 获取玩家数据
-            List<Account> Accounts = userDao.queryAccountByUid(uid);
-                if (Accounts.size() != 1) {
-                    LOGGER.error("未找到玩家: {}", uid);
-                    return false;
-                }
-            // 获取源石数量
-            JSONObject userData = JSONObject.parseObject(((Account) Accounts.get(0)).getUser());
-            JSONObject status = userData.getJSONObject("status");
-            LOGGER.info("status" + status);
-            // 增加源石 保存数据
-            status.put("iosDiamond", status.getIntValue("iosDiamond") + amount);
-            status.put("androidDiamond", status.getIntValue("androidDiamond") + amount);
-            userDao.setUserData(uid, userData);
-
-            return true;
-
-        } catch (Exception e) {
-            LOGGER.error("添加源石失败", e);
-            return false;
-        }
+    private boolean addDiamond(long uid, int amount) {
+        return GrantService.grant(uid, "4002", "DIAMOND", amount,
+                java.util.UUID.randomUUID().toString(), false).getIntValue("code") == 200;
     }
 }

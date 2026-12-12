@@ -247,9 +247,12 @@ public class social {
         medalBoard.put("custom", null);
         medalBoard.put("template", null);
 
-        JSONObject birthday = new JSONObject(true);
-        birthday.put("month", 0);
-        birthday.put("day", 0);
+        JSONObject birthday = status.getJSONObject("birthday");
+        if (birthday == null) {
+            birthday = new JSONObject(true);
+            birthday.put("month", 0);
+            birthday.put("day", 0);
+        }
 
         JSONObject equipStatus = new JSONObject(true);
         equipStatus.put("unlockCnt", 0);

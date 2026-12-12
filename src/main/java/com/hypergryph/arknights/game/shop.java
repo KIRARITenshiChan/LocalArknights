@@ -580,22 +580,22 @@ public class shop {
 
     @RequestMapping({"/getGPGoodList"})
     public JSONObject getGPGoodList(@RequestHeader(value = "secret", required = false) String secret) {
-        return withAvailableCounts(ArknightsApplication.GPGoodList, loadUserData(secret), goodId -> gpShopPath(goodId));
+        return ArknightsApplication.GPGoodList;
     }
 
     @RequestMapping({"/getLowGoodList"})
     public JSONObject getLowGoodList(@RequestHeader(value = "secret", required = false) String secret) {
-        return withAvailableCounts(ArknightsApplication.LowGoodList, loadUserData(secret), goodId -> new String[]{"LS"});
+        return ArknightsApplication.LowGoodList;
     }
 
     @RequestMapping({"/getHighGoodList"})
     public JSONObject getHighGoodList(@RequestHeader(value = "secret", required = false) String secret) {
-        return withAvailableCounts(ArknightsApplication.HighGoodList, loadUserData(secret), goodId -> new String[]{"HS"});
+        return ArknightsApplication.HighGoodList;
     }
 
     @RequestMapping({"/getExtraGoodList"})
     public JSONObject getExtraGoodList(@RequestHeader(value = "secret", required = false) String secret) {
-        return withAvailableCounts(ArknightsApplication.ExtraGoodList, loadUserData(secret), goodId -> new String[]{"ES"});
+        return ArknightsApplication.ExtraGoodList;
     }
 
     @RequestMapping({"/getLMTGSGoodList"})
@@ -604,12 +604,12 @@ public class shop {
     }
 
     @RequestMapping({"/getEPGSGoodList"})
-    public JSONObject getEPGSGoodList() {
+    public JSONObject getEPGSGoodList(@RequestHeader(value = "secret", required = false) String secret) {
         return ArknightsApplication.EPGSGoodList;
     }
 
     @RequestMapping({"/getRepGoodList"})
-    public JSONObject getRepGoodList() {
+    public JSONObject getRepGoodList(@RequestHeader(value = "secret", required = false) String secret) {
         return ArknightsApplication.RepGoodList;
     }
 
@@ -925,7 +925,13 @@ public class shop {
         }
 
         String goodId = JsonBody.getString("goodId");
-        int count = Math.max(1, JsonBody.getIntValue("count"));
+        int count;
+        try {
+            count = JsonBody.containsKey("count") ? Integer.parseInt(JsonBody.getString("count")) : 1;
+        } catch (NumberFormatException invalid) {
+            return badRequest(response, "invalid count");
+        }
+        if (count <= 0) return badRequest(response, "invalid count");
 
         List<Account> Accounts = userDao.queryAccountBySecret(secret);
         if (Accounts.size() != 1) {
@@ -1005,7 +1011,12 @@ public class shop {
         JSONObject grant = new JSONObject(true);
         grant.put("id", itemDef.getString("id"));
         grant.put("type", itemDef.getString("type"));
-        grant.put("count", itemDef.getIntValue("count") * count);
+        long quantity = (long) itemDef.getIntValue("count") * count;
+        if (quantity <= 0 || quantity > Integer.MAX_VALUE ||
+                ("MATERIAL".equals(itemDef.getString("type")) &&
+                        inventory.getIntValue(itemDef.getString("id")) > Integer.MAX_VALUE - quantity))
+            return badRequest(response, "invalid reward count");
+        grant.put("count", (int) quantity);
 
         JSONArray items = new JSONArray();
         if ("CHAR".equals(grant.getString("type"))) {
@@ -1084,7 +1095,7 @@ public class shop {
                 }
             }
         } else {
-            // 只走 handleUserDataChange（handleModifiedBuild 也会写 userData，两个都调会发双份）
+            // 只发放一次，按存档差异组装增量。
             java.util.Map<String, String> before = snapshotUserNodes(userData);
             userData = handleUserDataChange(grant, userData, account.getUid(), 0);
             mergeNodeDiff(modified, userData, before);
@@ -1092,7 +1103,6 @@ public class shop {
         }
 
         com.hypergryph.arknights.core.function.MissionHelper.refreshGuideV3(userData);
-        userDao.setUserData(account.getUid(), userData);
 
         recordPurchase(modified, userData, shopPath, goodId, count,
                 "lggShard".equals(currencyField) ? "lggCostTotal" : null,
@@ -1353,75 +1363,6 @@ public class shop {
         return out;
     }
 
-    private static JSONObject loadUserData(String secret) {
-        try {
-            List<Account> accounts = userDao.queryAccountBySecret(secret);
-            if (accounts.size() != 1) {
-                return null;
-            }
-            return JSONObject.parseObject(accounts.get(0).getUser());
-        } catch (Exception e) {
-            ArknightsApplication.LOGGER.warn("[shop] 读取玩家存档失败: {}", e.toString());
-            return null;
-        }
-    }
-
-    private static JSONObject withAvailableCounts(JSONObject source, JSONObject userData,
-                                                  java.util.function.Function<String, String[]> pathResolver) {
-        if (source == null) {
-            return new JSONObject(true);
-        }
-        if (userData == null) {
-            return source;
-        }
-        JSONObject copy = JSONObject.parseObject(source.toJSONString());
-        subtractBoughtRecursive(copy, userData, pathResolver);
-        return copy;
-    }
-
-    /**
-     * 商店列表的 avCount 处理。
-     *
-     * <p>官方实测（051_05 / 057_03 / 057_06 的 {@code /shop/getExtraGoodList}）：
-     * 列表返回的 {@code availCount} 与静态配置**完全一致，不做任何已购扣减**，
-     * 剩余量由 {@code /shop/getGoodPurchaseState} 单独维护。
-     * 因此这里不再扣减，只保留方法签名（历史调用点仍然走它）。
-     */
-    private static void subtractBoughtRecursive(Object node, JSONObject userData,
-                                                java.util.function.Function<String, String[]> pathResolver) {
-        // 官方列表不做扣减（-1 = 无限库存同样原样返回），此处有意留空。
-        return;
-    }
-
-    private static void subtractBoughtRecursiveUnused(Object node, JSONObject userData,
-                                                java.util.function.Function<String, String[]> pathResolver) {
-        if (node instanceof JSONArray) {
-            JSONArray arr = (JSONArray) node;
-            for (int i = 0; i < arr.size(); i++) {
-                subtractBoughtRecursiveUnused(arr.get(i), userData, pathResolver);
-            }
-            return;
-        }
-        if (!(node instanceof JSONObject)) {
-            return;
-        }
-        JSONObject obj = (JSONObject) node;
-        String goodId = obj.getString("goodId");
-        if (goodId != null && obj.containsKey("availCount")) {
-            int avail = obj.getIntValue("availCount");
-            if (avail >= 0) {
-                String[] path = pathResolver.apply(goodId);
-                if (path != null) {
-                    long left = (long) avail - boughtCount(userData, path, goodId);
-                    obj.put("availCount", (int) Math.max(0L, left));
-                }
-            }
-        }
-        for (String key : new java.util.ArrayList<>(obj.keySet())) {
-            subtractBoughtRecursive(obj.get(key), userData, pathResolver);
-        }
-    }
-
     private static JSONObject badRequest(HttpServletResponse response, String info) {
         response.setStatus(400);
         JSONObject r = new JSONObject(true);
@@ -1432,169 +1373,84 @@ public class shop {
         return r;
     }
 
-    @PostMapping(value = {"/buyEPGSGood"}, produces = {"application/json;charset=UTF-8"})
-    public JSONObject buyEPGSGood(@RequestHeader(value = "secret", required = false) String secret,
-            @RequestBody JSONObject JsonBody,
-            HttpServletResponse response, HttpServletRequest request) {
-        ArknightsApplication.LOGGER.info("[" + ArknightsApplication.getIpAddr(request) + "] /shop/buyEPGSGood");
-        if (!ArknightsApplication.enableServer) {
-            response.setStatus(400);
-            JSONObject closed = new JSONObject(true);
-            closed.put("statusCode", 400);
-            closed.put("error", "Bad Request");
-            closed.put("message", "server is close");
-            return closed;
-        }
-        String goodId = JsonBody.getString("goodId");
-        int count = Math.max(1, JsonBody.getIntValue("count"));
-        List<Account> Accounts = userDao.queryAccountBySecret(secret);
-        if (Accounts.size() != 1) {
-            JSONObject result = new JSONObject(true);
-            result.put("result", 2);
-            result.put("error", "无法查询到此账户");
-            return result;
-        }
-        Account account = Accounts.get(0);
-        if (account.getBan() == 1L) {
+    @PostMapping({"/buyEPGSGood", "/buyRepGood", "/buyREPGood"})
+    public JSONObject buyVoucherGood(@RequestHeader(value = "secret", required = false) String secret,
+            @RequestBody JSONObject body, HttpServletResponse response, HttpServletRequest request) {
+        if (!ArknightsApplication.enableServer) return badRequest(response, "server is closed");
+        List<Account> accounts = userDao.queryAccountBySecret(secret);
+        if (accounts.size() != 1 || accounts.get(0).getBan() == 1L) {
             response.setStatus(403);
-            JSONObject banned = new JSONObject(true);
-            banned.put("statusCode", 403);
-            banned.put("error", "Bad Request");
-            banned.put("message", "account banned");
-            return banned;
+            return null;
         }
-        JSONObject table = ArknightsApplication.EPGSGoodList;
-        JSONArray goodList = table == null ? null : table.getJSONArray("goodList");
-        JSONObject good = null;
-        if (goodList != null && goodId != null) {
-            for (int i = 0; i < goodList.size(); i++) {
-                JSONObject g = goodList.getJSONObject(i);
-                if (g != null && goodId.equals(g.getString("goodId"))) {
-                    good = g;
-                    break;
-                }
-            }
+        Account account = accounts.get(0);
+        boolean epgs = request.getRequestURI().contains("/buyEPGSGood");
+        JSONObject catalog = epgs ? ArknightsApplication.EPGSGoodList : ArknightsApplication.RepGoodList;
+        JSONObject user = JSONObject.parseObject(account.getUser());
+        JSONObject result;
+        try {
+            result = exchangeVoucher(user, catalog, epgs ? "EPGS" : "REP", body.getString("goodId"),
+                    body.containsKey("count") ? Integer.parseInt(body.getString("count")) : 1);
+        } catch (IllegalArgumentException | ArithmeticException invalid) {
+            return badRequest(response, "invalid purchase or insufficient balance");
         }
-        if (good == null) {
-            return badRequest(response, "good not found: " + goodId);
-        }
-        JSONObject itemDef = good.getJSONObject("item");
-        if (itemDef == null) {
-            return badRequest(response, "good has no item: " + goodId);
-        }
-
-        JSONObject userData = JSONObject.parseObject(account.getUser());
-        JSONObject inventory = userData.getJSONObject("inventory");
-        JSONObject shopNode = userData.getJSONObject("shop");
-        if (shopNode == null) {
-            shopNode = new JSONObject(true);
-            userData.put("shop", shopNode);
-        }
-        JSONObject epgsShop = shopNode.getJSONObject("EPGS");
-        if (epgsShop == null) {
-            epgsShop = new JSONObject(true);
-            epgsShop.put("info", new JSONArray());
-            shopNode.put("EPGS", epgsShop);
-        }
-        JSONArray info = epgsShop.getJSONArray("info");
-        if (info == null) {
-            info = new JSONArray();
-            epgsShop.put("info", info);
-        }
-
-        // 限购：availCount < 0 无限；否则与已买次数比
-        int avail = good.getIntValue("availCount");
-        int bought = 0;
-        for (int i = 0; i < info.size(); i++) {
-            JSONObject e = info.getJSONObject(i);
-            if (e != null && goodId.equals(e.getString("id"))) {
-                bought = e.getIntValue("count");
-                break;
-            }
-        }
-        if (avail >= 0 && bought + count > avail) {
-            return badRequest(response, "good sold out: " + goodId + " availCount=" + avail + ", already bought=" + bought);
-        }
-
-        int unitPrice = good.getIntValue("price");
-        int total = unitPrice * count;
-        int balance = inventory.getIntValue("EPGS_COIN");
-        if (balance < total) {
-            return badRequest(response, "not enough EPGS_COIN: need " + total + ", have " + balance);
-        }
-
-        JSONObject inventorySnap = JSONObject.parseObject(inventory.toJSONString());
-        inventory.put("EPGS_COIN", balance - total);
-
-        JSONObject grant = new JSONObject(true);
-        grant.put("id", itemDef.getString("id"));
-        grant.put("type", itemDef.getString("type"));
-        grant.put("count", itemDef.getIntValue("count") * count);
-        JSONArray items = new JSONArray();
-        java.util.Map<String, String> before = snapshotUserNodes(userData);
-        userData = handleUserDataChange(grant, userData, account.getUid(), 0, items);
-        if (items.isEmpty()) {
-            items.add(grant);
-        }
-
-        // 记账 shop.EPGS.info
-        boolean merged = false;
-        for (int i = 0; i < info.size(); i++) {
-            JSONObject e = info.getJSONObject(i);
-            if (e != null && goodId.equals(e.getString("id"))) {
-                e.put("count", e.getIntValue("count") + count);
-                merged = true;
-                break;
-            }
-        }
-        if (!merged) {
-            JSONObject e = new JSONObject(true);
-            e.put("id", goodId);
-            e.put("count", count);
-            info.add(e);
-        }
-
-        JSONObject modified = new JSONObject(true);
-        mergeNodeDiff(modified, userData, before);
-        // inventory 最后覆盖成精确增量（官服就是 {物品id: 数量, EPGS_COIN: 余额}）
-        JSONObject invDelta = diffChanged(inventorySnap, userData.getJSONObject("inventory"));
-        if (invDelta.isEmpty()) {
-            invDelta = singleItemInventoryDelta(itemDef.getString("id"),
-                    userData.getJSONObject("inventory"), inventory.getIntValue("EPGS_COIN"));
-        }
-        modified.put("inventory", invDelta);
-        modified.remove("troop");
-        modified.remove("dexNav");
-        modified.remove("status");
-        JSONObject epgsDelta = new JSONObject(true);
-        JSONObject epgsOne = new JSONObject(true);
-        epgsOne.put("info", info);
-        epgsDelta.put("EPGS", epgsOne);
-        modified.put("shop", epgsDelta);
-
-        com.hypergryph.arknights.core.function.MissionHelper.addProgress(userData, "BuyShopItem", 1);
-        userDao.setUserData(account.getUid(), userData);
-
-        JSONObject playerDataDelta = new JSONObject(true);
-        playerDataDelta.put("modified", modified);
-        playerDataDelta.put("deleted", new JSONObject(true));
-        JSONObject result = new JSONObject(true);
-        result.put("items", items);
-        result.put("playerDataDelta", playerDataDelta);
-        result.put("result", 0);
-        ArknightsApplication.LOGGER.info("[shop] uid={} 买 EPGS 商品 {} x{}，花 {} EPGS_COIN，余额 {}",
-                account.getUid(), goodId, count, total, userData.getJSONObject("inventory").getIntValue("EPGS_COIN"));
+        com.hypergryph.arknights.core.function.MissionHelper.addProgress(user, "BuyShopItem", 1);
+        if (userDao.setUserData(account.getUid(), user) != 1) return badRequest(response, "save failed");
         return result;
     }
 
-    /** 单物品 + EPGS_COIN 的 inventory 增量 */
-    private static JSONObject singleItemInventoryDelta(String itemId, JSONObject inventory, int coin) {
-        JSONObject out = new JSONObject(true);
-        if (inventory.get(itemId) != null) {
-            out.put(itemId, inventory.getIntValue(itemId));
+    static JSONObject exchangeVoucher(JSONObject user, JSONObject catalog, String category, String id, int count) {
+        if (count <= 0 || id == null || catalog == null) throw new IllegalArgumentException();
+        JSONArray list = catalog.getJSONArray("goodList");
+        JSONObject good = null;
+        for (int i = 0; list != null && i < list.size(); i++) {
+            if (id.equals(list.getJSONObject(i).getString("goodId"))) {
+                good = list.getJSONObject(i);
+                break;
+            }
         }
-        out.put("EPGS_COIN", coin);
-        return out;
+        String[] path = {category};
+        if (good == null || boughtCount(user, path, id) > Integer.MAX_VALUE - count
+                || checkAvailCount(good, user, path, id, count) != null) throw new IllegalArgumentException();
+        String coin = category + "_COIN";
+        JSONObject inventory = user.getJSONObject("inventory");
+        int cost = Math.multiplyExact(good.getIntValue("price"), count);
+        if (cost <= 0 || inventory == null || cost > inventory.getIntValue(coin)) throw new IllegalArgumentException();
+        JSONObject item = good.getJSONObject("item");
+        int quantity = Math.multiplyExact(item.getIntValue("count"), count);
+        String key = switch (item.getString("type")) {
+            case "GOLD" -> "gold";
+            case "DIAMOND_SHD" -> "diamondShard";
+            case "MATERIAL", "CARD_EXP" -> item.getString("id");
+            default -> throw new IllegalArgumentException();
+        };
+        if (quantity < 1 || key == null || key.equals(coin)) throw new IllegalArgumentException();
+        boolean status = key.equals("gold") || key.equals("diamondShard");
+        JSONObject target = status ? user.getJSONObject("status") : inventory;
+        int total = Math.addExact(target.getIntValue(key), quantity);
+        target.put(key, total);
+        inventory.put(coin, inventory.getIntValue(coin) - cost);
+
+        JSONObject modified = new JSONObject(true);
+        JSONObject inv = new JSONObject(true);
+        inv.put(coin, inventory.get(coin));
+        modified.put("inventory", inv);
+        if (status) modified.put("status", new JSONObject(true));
+        modified.getJSONObject(status ? "status" : "inventory").put(key, total);
+        if (user.getJSONObject("shop") == null) user.put("shop", new JSONObject(true));
+        recordPurchase(modified, user, path, id, count, null, 0);
+        JSONObject delta = new JSONObject(true);
+        delta.put("modified", modified);
+        delta.put("deleted", new JSONObject(true));
+        JSONObject grant = new JSONObject(true);
+        grant.putAll(item);
+        grant.put("count", quantity);
+        JSONArray items = new JSONArray();
+        items.add(grant);
+        JSONObject result = new JSONObject(true);
+        result.put("items", items);
+        result.put("playerDataDelta", delta);
+        result.put("result", 0);
+        return result;
     }
 
     @PostMapping({"/buySocialGood"})
@@ -1782,34 +1638,11 @@ public class shop {
         }
     }
 
-    /** 商店分类 → user.shop 下的购买记录节点（与 PURCHASE_CAT_FILE 对应） */
-    private static String shopPathKeyOf(String file) {
-        if (file == null) {
-            return null;
-        }
-        switch (file) {
-            case "LowGoodList": return "LS";
-            case "HighGoodList": return "HS";
-            case "ExtraGoodList": return "ES";
-            case "CashGoodList": return "CASH";
-            case "ClassicGoodList": return "CLASSIC";
-            default: return null;
-        }
-    }
-
     private static JSONObject serveShopList(String file, String path, String secret,
                                             HttpServletRequest request) {
         ArknightsApplication.LOGGER.info("[" + "/" + ArknightsApplication.getIpAddr(request) + "] /shop/" + path);
         JSONObject data = loadShopFile(file);
-        // GET 列表会按已购次数扣 availCount，POST 列表也必须一致（-1 = 无限库存，保持 -1）
-        if (data != null) {
-            String catKey = shopPathKeyOf(file);
-            if ("GPGoodList".equals(file)) {
-                data = withAvailableCounts(data, loadUserData(secret), shop::gpShopPath);
-            } else if (catKey != null) {
-                data = withAvailableCounts(data, loadUserData(secret), goodId -> new String[]{catKey});
-            }
-        }
+        // Lists carry the original limit. getGoodPurchaseState reports the remaining quantity.
         JSONObject result = new JSONObject(true);
         if (data == null) {
             JSONObject delta = new JSONObject(true);
@@ -1894,6 +1727,8 @@ public class shop {
     private static final java.util.Map<String, String> PURCHASE_CAT_FILE = new java.util.HashMap<>();
 
     static {
+        PURCHASE_CAT_FILE.put("REP", "RepGoodList.json");
+        PURCHASE_CAT_FILE.put("EPGS", "EPGSGoodList.json");
         PURCHASE_CAT_FILE.put("LS", "LowGoodList.json");
         PURCHASE_CAT_FILE.put("HS", "HighGoodList.json");
         PURCHASE_CAT_FILE.put("ES", "ExtraGoodList.json");
@@ -2005,7 +1840,7 @@ public class shop {
                     continue;
                 }
                 if (!PURCHASE_CAT_FILE.containsKey(cat)) {
-                    // SOCIAL 不在本接口返回；EPGS 等非法类目也直接忽略（官方会 400，这里宽松处理）
+                    // SOCIAL 不在本接口返回；未知类目直接忽略（官方会 400，这里宽松处理）
                     continue;
                 }
                 java.util.Map<String, Integer> limits = goodLimits(cat);

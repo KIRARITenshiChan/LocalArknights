@@ -1,0 +1,172 @@
+<Window x:Class="DevLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:local="clr-namespace:DevLauncher"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LocalArknights · 开发启动器" Width="822" Height="706" MinWidth="762" MinHeight="648"
+        WindowStartupLocation="CenterScreen" Background="#F3F5F8" Foreground="#192639"
+        FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" Closing="OnClosing">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#D7DEE7"/>
+            <Setter Property="Foreground" Value="#26374B"/>
+            <Setter Property="Padding" Value="18,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Body" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" Padding="{TemplateBinding Padding}" CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="BorderBrush" Value="#239583"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value="0.73"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.42"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,4"/><Setter Property="Foreground" Value="#455B70"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Foreground" Value="#475D74"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Body" CornerRadius="6" Padding="10,8" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#E1E8F0"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Body" Property="Background" Value="#FFFFFF"/>
+                                <Setter TargetName="Body" Property="BorderBrush" Value="#B5D7D0"/>
+                                <Setter Property="Foreground" Value="#007966"/><Setter Property="FontWeight" Value="Bold"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.55"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#25364B"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel x:Name="Body" Orientation="Horizontal" Background="Transparent">
+                            <Border Width="17" Height="17" BorderThickness="1" CornerRadius="4" BorderBrush="#A7B6C4" x:Name="Box" Margin="0,0,8,0">
+                                <Path x:Name="Mark" Data="M 0,4 L 4,8 L 11,0" Stroke="White" StrokeThickness="2" StrokeLineJoin="Round"
+                                      VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Hidden"/>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="#087E6D"/><Setter TargetName="Box" Property="BorderBrush" Value="#087E6D"/>
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#13392E"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.46"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="26,21,26,15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,20">
+            <Border DockPanel.Dock="Left" Background="#192B40" Width="48" Height="48" CornerRadius="12" Margin="0,0,14,0">
+                <Path Data="M 0,0 L 9,8 L 0,16 M 13,16 H 24" Stroke="#6BE3C3" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <Border DockPanel.Dock="Right" CornerRadius="15" Padding="13,6" Background="#E5EAF0" VerticalAlignment="Center" x:Name="Badge">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="8" Height="8" Fill="{Binding Foreground, ElementName=Status}" Margin="0,1,8,0"/>
+                    <TextBlock x:Name="Status" FontWeight="SemiBold" FontSize="13" Foreground="#516478" Text="未启动"/>
+                </StackPanel>
+            </Border>
+            <Border DockPanel.Dock="Right" Background="#E4EAF0" CornerRadius="9" Padding="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                <UniformGrid Rows="1" x:Name="Navigation"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="24" Text="LocalArknights"/>
+                <TextBlock x:Name="EnvironmentLabel" FontSize="12" Foreground="#61738A" Text="开发启动器"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1" x:Name="Pages">
+            <Grid Tag="服务管理">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
+                </Grid.RowDefinitions>
+                <Border x:Name="ServerPanel" Grid.Row="0" Background="White" BorderBrush="#DEE5EC" BorderThickness="1" Padding="21,17,21,19" CornerRadius="12">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" x:Name="Database" Foreground="#52677D" FontSize="13"/>
+                            <TextBlock FontWeight="Bold" FontSize="15" Text="服务端版本"/>
+                        </DockPanel>
+                        <Border Background="#EFF3F7" CornerRadius="8" Padding="2">
+                            <UniformGrid Rows="1" x:Name="Versions">
+                                <RadioButton Content="上游原版" Click="SelectionChanged"/>
+                                <RadioButton Content="Fork 仓库版" Click="SelectionChanged"/>
+                                <RadioButton Content="开发构建" Click="SelectionChanged"/>
+                            </UniformGrid>
+                        </Border>
+                        <TextBlock x:Name="JarLabel" Foreground="#5F7187" FontSize="13" Margin="1,10,0,15" TextTrimming="CharacterEllipsis"/>
+                        <Border Background="#E8ECF1" Height="1" Margin="0,0,0,16"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <CheckBox x:Name="Voice" Content="补齐空语音" Click="SelectionChanged" ToolTip="fixVoice · 只对同步响应中的空语音值补默认值"/>
+                            <CheckBox Grid.Column="1" x:Name="Compact" Content="精简过期任务" Click="SelectionChanged" ToolTip="compact · 只从响应中略去已过领奖期、零进度的默认任务"/>
+                            <CheckBox Grid.Column="2" x:Name="AutoDb" Content="自动启动 MySQL" Click="SelectionChanged" ToolTip="仅在本机数据库端口空闲时启动 Scoop MySQL，停止时只关闭本次启动的进程"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <DockPanel Grid.Row="1" x:Name="ServiceActions" Margin="0,16,0,21">
+                    <Button x:Name="BuildButton" DockPanel.Dock="Right" Click="BuildClick" Content="构建并测试" ToolTip="运行 mvnw.cmd clean verify，成功后选择开发构建"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="StartButton" Click="StartClick" Width="152" Background="#087E6D" BorderBrush="#087E6D" Foreground="White" FontWeight="Bold">
+                            <StackPanel Orientation="Horizontal"><Path Fill="White" Data="M 0,0 L 10,6 L 0,12 Z" VerticalAlignment="Center" Margin="0,1,10,0"/><TextBlock Text="启动服务"/></StackPanel>
+                        </Button>
+                        <Button x:Name="RestartButton" Click="StartClick" Content="重启" Margin="10,0,0,0" Width="91" ToolTip="应用选中的版本和同步选项，保留 MySQL"/>
+                        <Button x:Name="StopButton" Click="StopClick" Content="停止" Margin="10,0,0,0" Width="91" ToolTip="停止本窗口启动的服务端和 MySQL"/>
+                    </StackPanel>
+                </DockPanel>
+                <Grid Grid.Row="2" x:Name="ServiceLogs">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,7">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="清空" Click="ClearClick"/>
+                        <TextBlock FontSize="15" FontWeight="Bold" Text="运行日志" VerticalAlignment="Center"/>
+                        <TextBlock Foreground="#587086" FontSize="12" x:Name="Hint" Margin="14,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <Border Grid.Row="1" Background="#142234" CornerRadius="10" Padding="15,12,9,11">
+                        <TextBox x:Name="ConsoleLog" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="#D5E7F2"
+                                 VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" FontFamily="Consolas, Microsoft YaHei UI" FontSize="13"
+                                 TextBlock.LineHeight="23" SelectionBrush="#34796F"/>
+                    </Border>
+                </Grid>
+            </Grid>
+            <local:GrantPage Tag="GM 发放" Visibility="Collapsed"/>
+            <local:GrantPage Tag="商城" IsMall="True" Visibility="Collapsed"/>
+        </Grid>
+        <DockPanel Grid.Row="2" Margin="-7,12,-7,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" x:Name="ClientButton" Content="打开官方启动器  ↗" ToolTip="仅打开本机官方启动器，不修改网络设置" Click="OpenClick"/>
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource Link}" Content="运行目录" Click="OpenClick" x:Name="RunButton"/>
+                <Button Style="{StaticResource Link}" Content="编辑配置" Click="OpenClick" x:Name="ConfigButton"/>
+                <Button Style="{StaticResource Link}" Content="日志目录" Click="OpenClick" x:Name="LogButton"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

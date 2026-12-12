@@ -154,31 +154,19 @@ public final class MonthlyCard {
         return delta;
     }
 
-    /** 预测激活一张月卡之后 inventory 会变成什么样（目前只有理智药这种堆叠物品） */
-    public static JSONObject planInventoryDelta(JSONObject userData, String cardId, long nowTs) {
-        JSONObject delta = new JSONObject(true);
-        JSONObject status = userData == null ? null : userData.getJSONObject("status");
-        JSONObject inventory = userData == null ? null : userData.getJSONObject("inventory");
-        if (status == null || inventory == null) {
-            return delta;
-        }
+    /** Predict the consumable instance (including expiry), never an inventory counter. */
+    public static JSONObject planConsumableDelta(JSONObject userData, String cardId, long nowTs) {
+        JSONObject result = new JSONObject(true);
         JSONObject sub = userData.getJSONObject("localMonthlySub");
-        if (sub != null && sub.getIntValue("lastGrantDay") == dayIndex(nowTs)) {
-            return delta;               // 今天已经发过
-        }
+        if (sub != null && sub.getIntValue("lastGrantDay") == dayIndex(nowTs)) return result;
         JSONArray items = dailyItems(cardId, nowTs);
-        if (items == null) {
-            return delta;
-        }
-        for (int i = 0; i < items.size(); i++) {
+        for (int i = 0; items != null && i < items.size(); i++) {
             JSONObject item = items.getJSONObject(i);
-            if (item == null || !"AP_SUPPLY".equals(item.getString("type"))) {
-                continue;
+            if (item != null && "AP_SUPPLY".equals(item.getString("type"))) {
+                com.hypergryph.arknights.core.work.processArray.handleModifiedBuild(item, result, userData, i);
             }
-            String id = item.getString("id");
-            delta.put(id, inventory.getIntValue(id) + item.getIntValue("count"));
         }
-        return delta;
+        return result.getJSONObject("consumable");
     }
 
     /** 剩余天数（向上取整，已过期返回 0） */

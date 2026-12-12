@@ -25,6 +25,11 @@ public final class SyncDataCompatibility {
 
     static JSONObject forResponse(JSONObject user, long now) {
         JSONObject view = user;
+        if (user.containsKey("localVoiceOverrides")) {
+            view = new JSONObject(true);
+            view.putAll(user);
+            view.remove("localVoiceOverrides");
+        }
         if (Boolean.getBoolean("localak.sync.fixVoice")) {
             JSONObject charword = ArknightsApplication.charwordTable;
             view = normalizeVoices(view, charword == null ? null : charword.getJSONObject("charDefaultTypeDict"));

@@ -11,8 +11,8 @@ public class orderIdDao {
     }
 
     public static String queryOrderIdBtSecret(String secret) {
-        String sql = "SELECT order_id FROM orders WHERE secret = ?";
-        List<String> list = ArknightsApplication.jdbcTemplate.queryForList(sql, String.class, secret);
+        String sql = "SELECT order_id FROM orders WHERE secret = ? AND times >= 0 AND order_id LIKE ? ORDER BY id DESC LIMIT 1";
+        List<String> list = ArknightsApplication.jdbcTemplate.queryForList(sql, String.class, secret, LOCAL_PREFIX + "%");
         return list.isEmpty() ? null : list.get(0);
     }
 
@@ -26,22 +26,12 @@ public class orderIdDao {
     }
 
     public static JSONObject queryAllBySecret(String secret) {
-        String sql = "SELECT * FROM orders WHERE secret = ?";
-        List<Map<String, Object>> list = ArknightsApplication.jdbcTemplate.queryForList(sql, secret);
+        String sql = "SELECT * FROM orders WHERE secret = ? AND times >= 0 AND order_id LIKE ? ORDER BY id DESC LIMIT 1";
+        List<Map<String, Object>> list = ArknightsApplication.jdbcTemplate.queryForList(sql, secret, LOCAL_PREFIX + "%");
         if (list.isEmpty()) {
             return null;
         }
         return new JSONObject(list.get(0));
-    }
-
-    public static String queryGoodIdByOrderId(String orderId) {
-        String sql = "SELECT good_id FROM orders WHERE order_id = ?";
-        return ArknightsApplication.jdbcTemplate.queryForObject(sql, String.class, orderId);
-    }
-
-    public static int queryStoreIdBtSecret(String secret) {
-        String sql = "SELECT store_id FROM orders WHERE secret = ?";
-        return ArknightsApplication.jdbcTemplate.queryForObject(sql, int.class, secret);
     }
 
     public static int UpdateTable(String secret, String orderId, String goodId, int storeId, int price, String pName, int times, long create_time) {
@@ -49,20 +39,46 @@ public class orderIdDao {
         return ArknightsApplication.jdbcTemplate.update(sql, secret, orderId, goodId, storeId, price, pName, times, create_time);
     }
 
-    public static int updateTimes(String order_id) {
-        String sql = "UPDATE orders SET times = times + 1 WHERE order_id = ?";
-        return ArknightsApplication.jdbcTemplate.update(sql, order_id);
+    // Only new local simulations use this prefix. Legacy orders have no reliable receipt.
+    public static final String LOCAL_PREFIX = "97";
+    public static final int READY = -1;
+    public static final int CLAIMED = -2;
+
+    public static void poll(String id, int wait) {
+        ArknightsApplication.jdbcTemplate.update(
+                "UPDATE orders SET times = IF(times >= ?, ?, times + 1) WHERE order_id = ? AND times >= 0",
+                wait, READY, id);
     }
 
-    public static int checkTimes(String order_id) {
-        String sql = "SELECT times FROM orders WHERE order_id = ?";
-        List<Integer> list = ArknightsApplication.jdbcTemplate.queryForList(sql, Integer.class, order_id);
-        return list.isEmpty() ? 0 : list.get(0);
+    public static List<String> pending(String secret) {
+        return ArknightsApplication.jdbcTemplate.queryForList(
+                "SELECT order_id FROM orders WHERE secret = ? AND times = ? AND order_id LIKE ? ORDER BY id",
+                String.class, secret, READY, LOCAL_PREFIX + "%");
     }
 
-    public static int DelTable(String orderId) {
-        String sql = "DELETE FROM orders WHERE order_id = ?";
-        return ArknightsApplication.jdbcTemplate.update(sql, orderId);
+    public static boolean claim(String secret, String id) {
+        return ArknightsApplication.jdbcTemplate.update(
+                "UPDATE orders SET times = ? WHERE secret = ? AND order_id = ? AND times = ?",
+                CLAIMED, secret, id, READY) == 1;
+    }
+
+    // Keep the original orders schema compatible with the other launcher profiles.
+    public static void ensureReceiptTable() {
+        ArknightsApplication.jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS localak_order_receipt (" +
+                "order_id CHAR(18) PRIMARY KEY, receipt MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+
+    public static void saveReceipt(String orderId, JSONObject receipt) {
+        ArknightsApplication.jdbcTemplate.update(
+                "INSERT INTO localak_order_receipt (order_id, receipt) VALUES (?, ?)",
+                orderId, receipt.toJSONString());
+    }
+
+    public static JSONObject receipt(String orderId) {
+        List<String> rows = ArknightsApplication.jdbcTemplate.queryForList(
+                "SELECT receipt FROM localak_order_receipt WHERE order_id = ?", String.class, orderId);
+        return rows.isEmpty() ? null : JSONObject.parseObject(rows.get(0));
     }
 
     public static int insertTable() {

@@ -3,6 +3,8 @@ package com.hypergryph.arknights;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.hypergryph.arknights.core.dao.userDao;
+import com.hypergryph.arknights.gm.GrantController;
+import com.hypergryph.arknights.gm.GrantService;
 import com.hypergryph.arknights.core.work.processArray;
 import com.hypergryph.arknights.core.pojo.Account;
 import java.util.Date;
@@ -31,11 +33,11 @@ public class Admin {
         }
 
         if (reward_type.equals("HGG_SHD")) {
-            UserSyncData.getJSONObject("status").put("practiceTicket", UserSyncData.getJSONObject("status").getIntValue("hggShard") + reward_count);
+            UserSyncData.getJSONObject("status").put("hggShard", UserSyncData.getJSONObject("status").getIntValue("hggShard") + reward_count);
         }
 
         if (reward_type.equals("LGG_SHD")) {
-            UserSyncData.getJSONObject("status").put("practiceTicket", UserSyncData.getJSONObject("status").getIntValue("lggShard") + reward_count);
+            UserSyncData.getJSONObject("status").put("lggShard", UserSyncData.getJSONObject("status").getIntValue("lggShard") + reward_count);
         }
 
         if (reward_type.equals("MATERIAL")) {
@@ -263,59 +265,17 @@ public class Admin {
     }
 
     @RequestMapping({"/send/character"})
-    public JSONObject character(@RequestHeader("GMKey") String GMKey, @RequestParam Long uid, @RequestParam String charId) {
-        if (!ArknightsApplication.serverConfig.getJSONObject("server").getString("GMKey").equals(GMKey)) {
-            JSONObject result = new JSONObject(true);
-            result.put("code", 401);
-            result.put("msg", "Unauthorized");
-            return result;
-        } else {
-            List<Account> user = userDao.queryAccountByUid(uid);
-            JSONObject UserSyncData;
-            if (user.size() != 1) {
-                UserSyncData = new JSONObject(true);
-                UserSyncData.put("code", 404);
-                UserSyncData.put("msg", "无法找到该玩家的存档");
-                return UserSyncData;
-            } else {
-                UserSyncData = JSONObject.parseObject(((Account)user.get(0)).getUser());
-                JSONArray items = new JSONArray();
-                GM_GiveItem(UserSyncData, charId, "CHAR", 1, items);
-                userDao.setUserData(uid, UserSyncData);
-                JSONObject result = new JSONObject(true);
-                result.put("code", 200);
-                result.put("items", items);
-                return result;
-            }
-        }
+    public JSONObject character(@RequestHeader("GMKey") String key, @RequestParam("uid") Long uid,
+                                @RequestParam("charId") String id, @RequestParam(value="requestId", required=false) String requestId) {
+        return item(key, uid, "CHAR", id, 1, requestId);
     }
 
     @RequestMapping({"/send/item"})
-    public JSONObject item(@RequestHeader("GMKey") String GMKey, @RequestParam Long uid, @RequestParam String itemType, @RequestParam String itemId, @RequestParam int count) {
-        if (!ArknightsApplication.serverConfig.getJSONObject("server").getString("GMKey").equals(GMKey)) {
-            JSONObject result = new JSONObject(true);
-            result.put("code", 401);
-            result.put("msg", "Unauthorized");
-            return result;
-        } else {
-            List<Account> user = userDao.queryAccountByUid(uid);
-            JSONObject UserSyncData;
-            if (user.size() != 1) {
-                UserSyncData = new JSONObject(true);
-                UserSyncData.put("code", 404);
-                UserSyncData.put("msg", "无法找到该玩家的存档");
-                return UserSyncData;
-            } else {
-                UserSyncData = JSONObject.parseObject(((Account)user.get(0)).getUser());
-                JSONArray items = new JSONArray();
-                GM_GiveItem(UserSyncData, itemId, itemType, count, items);
-                userDao.setUserData(uid, UserSyncData);
-                JSONObject result = new JSONObject(true);
-                result.put("code", 200);
-                result.put("items", items);
-                return result;
-            }
-        }
+    public JSONObject item(@RequestHeader("GMKey") String key, @RequestParam("uid") Long uid,
+                           @RequestParam("itemType") String type, @RequestParam("itemId") String id,
+                           @RequestParam("count") int count, @RequestParam(value="requestId", required=false) String requestId) {
+        if (!GrantController.authorized(key)) return GrantService.error(401, "Unauthorized");
+        return GrantService.grant(uid, id, type, count, requestId == null ? java.util.UUID.randomUUID().toString() : requestId, true);
     }
 
     @RequestMapping({"/charBuild/changeLevel"})

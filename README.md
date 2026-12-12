@@ -4,6 +4,8 @@
 
 [部署与配置](docs/setup.md) · [上游更新记录](docs/CHANGELOG.md) · [配置模板](LocalArknights_rootlocation/config.example.json)
 
+[功能与问题状态](docs/verification.md) · [Windows 开发启动器](tools/DevLauncher/README.md) · [存档同步兼容](docs/sync-compat.md) · [GM 物品核对记录](docs/gm-item-audit.md)
+
 ## 从源码运行
 
 准备好 JDK 17 或 21 和 MySQL 8.0 以上版本。先按[部署指南](docs/setup.md#准备数据库)创建本地数据库和专用账号。在仓库根目录打开 PowerShell，首次运行时执行以下命令。

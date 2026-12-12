@@ -490,9 +490,16 @@ public class charBuild {
                 JSONObject defSkillChar = UserSyncData.getJSONObject("troop").getJSONObject("chars")
                         .getJSONObject(String.valueOf(charInstId));
                 // 每个模板各自记 defaultSkillIndex（官方实测：术师 2 / 近卫 1 / 医疗 1）
-                com.hypergryph.arknights.core.work.processArray
-                        .activeCharData(defSkillChar).put("defaultSkillIndex", defaultSkillIndex);
-        com.hypergryph.arknights.core.function.MissionHelper.refreshGuideV3(UserSyncData);
+                JSONObject active = com.hypergryph.arknights.core.work.processArray.activeCharData(defSkillChar);
+                if (active == null) {
+                    JSONObject missing = new JSONObject(true);
+                    missing.put("result", 1);
+                    return missing;
+                }
+                active.put("defaultSkillIndex", defaultSkillIndex);
+                com.hypergryph.arknights.core.work.OperatorDefaults.selectSkill(active);
+                defaultSkillIndex = active.getIntValue("defaultSkillIndex");
+                com.hypergryph.arknights.core.function.MissionHelper.refreshGuideV3(UserSyncData);
                 userDao.setUserData(uid, UserSyncData);
                 // 官方只回 {defaultSkillIndex}
                 JSONObject dsiDelta = new JSONObject(true);
@@ -999,10 +1006,7 @@ public class charBuild {
             } else {
                 UserSyncData = JSONObject.parseObject(((Account)Accounts.get(0)).getUser());
 
-                for(int i = 0; i < charList.size(); ++i) {
-                    UserSyncData.getJSONObject("troop").getJSONObject("chars").getJSONObject(charList.getString(i)).put("voiceLan", voiceLan);
-                }
-
+                com.hypergryph.arknights.core.work.OperatorDefaults.selectVoices(UserSyncData, charList, voiceLan);
                 userDao.setUserData(uid, UserSyncData);
                 JSONObject result = new JSONObject(true);
                 JSONObject modified = new JSONObject(true);
@@ -1044,28 +1048,20 @@ public class charBuild {
                 return UserSyncData;
             } else {
                 UserSyncData = JSONObject.parseObject(((Account)Accounts.get(0)).getUser());
-                JSONObject voiceLangDict = ArknightsApplication.charwordTable.getJSONObject("voiceLangDict");
                 JSONObject chars = UserSyncData.getJSONObject("troop").getJSONObject("chars");
-                Iterator var12 = chars.entrySet().iterator();
-
-                JSONObject cvDictionary;
-                while(var12.hasNext()) {
-                    Map.Entry entry = (Map.Entry)var12.next();
-                    String charId = chars.getJSONObject(entry.getKey().toString()).getString("charId");
-                    if (voiceLangDict.containsKey(charId)) {
-                        cvDictionary = voiceLangDict.getJSONObject(charId).getJSONObject("dict");
-                        if (cvDictionary.containsKey(voiceLan)) {
-                            chars.getJSONObject(entry.getKey().toString()).put("voiceLan", voiceLan);
-                        }
-                    }
-                }
-
                 UserSyncData.getJSONObject("status").put("globalVoiceLan", voiceLan);
+                UserSyncData.remove("localVoiceOverrides");
+                for (String key : chars.keySet()) {
+                    com.hypergryph.arknights.core.work.OperatorDefaults.setVoice(UserSyncData, chars.getJSONObject(key));
+                }
                 userDao.setUserData(uid, UserSyncData);
                 JSONObject result = new JSONObject(true);
                 JSONObject modified = new JSONObject(true);
+                JSONObject status = new JSONObject(true);
+                status.put("globalVoiceLan", voiceLan);
+                modified.put("status", status);
                 JSONObject playerDataDelta = new JSONObject(true);
-                cvDictionary = new JSONObject(true);
+                JSONObject cvDictionary = new JSONObject(true);
                 cvDictionary.put("chars", chars);
                 modified.put("troop", cvDictionary);
                 playerDataDelta.put("deleted", new JSONObject(true));
