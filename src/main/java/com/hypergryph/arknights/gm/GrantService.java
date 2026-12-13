@@ -116,9 +116,7 @@ public final class GrantService {
                     kind = type;
                     change = legacyChange(user, id, type, count);
                 } else return error(400, "此物品暂不支持在线发放");
-                if (userDao.setUserData(uid, user) != 1) throw new IllegalStateException("存档写入失败");
-                db().update("INSERT INTO localak_grant(request_id,uid,item_id,kind,amount,paths,items) VALUES(?,?,?,?,?,?,?)",
-                        requestId, uid, id, kind, count, JSON.toJSONString(change.paths()), change.items().toJSONString());
+                persist(uid, user, requestId, id, kind, count, change);
                 return receipt(requestId, change.items(), false, false);
             });
             if (result.getIntValue("code") == 200 && !result.getBooleanValue("sent")) pending.add(uid);
@@ -128,6 +126,45 @@ public final class GrantService {
         } catch (RuntimeException ex) {
             ArknightsApplication.LOGGER.error("[GM] 发放异常，编号 {}，类型 {}", requestId, ex.getClass().getSimpleName());
             return error(500, "请检查数据库和存档格式，使用原编号重试");
+        } finally {
+            SAVES.unlock();
+        }
+    }
+
+    private static void persist(long uid, JSONObject user, String requestId, String id, String kind,
+                                int count, Rewards.Change change) {
+        if (userDao.setUserData(uid, user) != 1) throw new IllegalStateException("存档写入失败");
+        db().update("INSERT INTO localak_grant(request_id,uid,item_id,kind,amount,paths,items) VALUES(?,?,?,?,?,?,?)",
+                requestId, uid, id, kind, count, JSON.toJSONString(change.paths()), change.items().toJSONString());
+    }
+
+    static JSONObject operators(long uid, JSONObject edit) {
+        if (ArknightsApplication.favorTable == null || ArknightsApplication.charEquip == null)
+            return error(409, "服务端正在载入养成数据，请稍后刷新");
+        if (uid <= 0 || uid > Integer.MAX_VALUE) return error(400, "账号编号无效");
+        SAVES.lock();
+        try {
+            init();
+            var tx = new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(db().getDataSource())));
+            JSONObject response = tx.execute(status -> {
+                var users = db().queryForList("SELECT `user` FROM account WHERE uid=? AND ban=0 FOR UPDATE", String.class, uid);
+                if (users.size() != 1 || users.get(0) == null) return error(404, "没有找到该玩家的存档");
+                JSONObject user = JSON.parseObject(users.get(0));
+                if (edit == null) return OperatorEditor.roster(user);
+                String id = edit.getString("instId");
+                var change = OperatorEditor.apply(user, edit);
+                if (change.paths().isEmpty()) return error(409, "没有需要保存的改动");
+                String requestId = UUID.randomUUID().toString();
+                persist(uid, user, requestId, id, "OPERATOR_EDIT", 1, change);
+                return receipt(requestId, change.items(), false, false);
+            });
+            if (edit != null && response.getIntValue("code") == 200) pending.add(uid);
+            return response;
+        } catch (IllegalArgumentException invalid) {
+            return error(400, invalid.getMessage());
+        } catch (RuntimeException ex) {
+            ArknightsApplication.LOGGER.error("[GM] 干员数据处理失败，类型 {}", ex.getClass().getSimpleName());
+            return error(500, "请检查存档与数据表，刷新后核对");
         } finally {
             SAVES.unlock();
         }

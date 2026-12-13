@@ -19,9 +19,7 @@ final class BundleCatalog {
 
     private static final Map<String, Bundle> BUNDLES = load();
     private static final Set<String> VOUCHERS = Set.of("OPTIONAL_VOUCHER_PICK", "MATERIAL_ISSUE_VOUCHER",
-            "VOUCHER_PICK", "VOUCHER_SKIN", "VOUCHER_LEVELMAX_5", "VOUCHER_LEVELMAX_6",
-            "VOUCHER_SKILL_SPECIALLEVELMAX_4", "VOUCHER_SKILL_SPECIALLEVELMAX_5", "VOUCHER_SKILL_SPECIALLEVELMAX_6",
-            "VOUCHER_ELITE_II_4", "VOUCHER_ELITE_II_5", "VOUCHER_ELITE_II_6",
+            "VOUCHER_PICK", "VOUCHER_SKIN",
             "EXCLUSIVE_TKT_GACHA", "EXCLUSIVE_TKT_GACHA_10");
 
     private static Map<String, Bundle> load() {
@@ -90,7 +88,7 @@ final class BundleCatalog {
         return new Rewards.Change(lines, paths);
     }
 
-    private static void addVoucher(JSONObject user, String id, int count) {
+    static void addVoucher(JSONObject user, String id, int count) {
         if (!user.containsKey("consumable")) user.put("consumable", new JSONObject(true));
         JSONObject consumable = Rewards.object(user, "consumable");
         if (!consumable.containsKey(id)) consumable.put(id, new JSONObject(true));

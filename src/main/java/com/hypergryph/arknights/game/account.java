@@ -329,11 +329,15 @@ public class account {
 
             try {
                 int fixedRooms = com.hypergryph.arknights.game.building.repairAutoRooms(UserSyncData);
-                building.advanceProduction(UserSyncData.getJSONObject("building"), ArknightsApplication.getTimestamp());
+                long now = ArknightsApplication.getTimestamp();
+                building.advanceProduction(UserSyncData.getJSONObject("building"), now);
+                building.advanceMeetings(UserSyncData, now, null);
+                BuildingTrust.refresh(UserSyncData.getJSONObject("building"), building.dailyResetTs(now));
                 if (fixedRooms > 0) {
                     LOGGER.info("[building] syncData 修复自动房间槽 {} 个", fixedRooms);
                 }
-            } catch (Exception ignored) {
+            } catch (RuntimeException ex) {
+                LOGGER.warn("[building] 初始化基建进度失败，类型 {}", ex.getClass().getSimpleName());
             }
 
             try {
@@ -479,19 +483,20 @@ public class account {
                 boolean changed = com.hypergryph.arknights.core.function.MissionHelper
                         .resetPeriodicalMissions(userData);
                 JSONObject production = building.advanceProduction(userData.getJSONObject("building"), now);
-                if (!production.isEmpty()) {
-                    JSONObject update = new JSONObject(true);
-                    update.put("rooms", production);
-                    modified.put("building", update);
-                }
-                if (changed || !production.isEmpty()) userDao.setUserData(account.getUid(), userData);
+                building.advanceMeetings(userData, now, production);
+                JSONObject bubbles = BuildingTrust.refresh(userData.getJSONObject("building"), building.dailyResetTs(now));
+                JSONObject update = new JSONObject(true);
+                if (!production.isEmpty()) update.put("rooms", production);
+                if (!bubbles.isEmpty()) update.put("chars", bubbles);
+                if (!update.isEmpty()) modified.put("building", update);
+                if (changed || !update.isEmpty()) userDao.setUserData(account.getUid(), userData);
                 if (changed) {
                     modified.put("mission", userData.getJSONObject("mission"));
                     LOGGER.info("[syncPushMessage] 每日/每周任务已重置并推送");
                 }
             }
         } catch (Exception e) {
-            LOGGER.warn("[syncPushMessage] 任务重置失败: " + e.toString());
+            LOGGER.warn("[syncPushMessage] 任务或基建同步失败: " + e.toString());
         }
         JSONObject playerDataDelta = new JSONObject();
         playerDataDelta.put("modified", modified);

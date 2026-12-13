@@ -18,13 +18,13 @@ internal sealed class GrantClient(Layout files, LocalServer host)
         { Timeout = TimeSpan.FromSeconds(15) };
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    internal async Task<JsonElement> Request(string endpoint, Order? order = null)
+    internal async Task<JsonElement> Request(string endpoint, Order? order = null, object? edit = null)
     {
         if (!Ready || host.ActivePorts == null) throw new InvalidOperationException("请在服务管理页启动「开发构建」。");
         using var cfg = JsonDocument.Parse(File.ReadAllText(Path.Combine(files.Run, "config.json")));
         string? key = cfg.RootElement.GetProperty("server").GetProperty("GMKey").GetString();
         if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException("本机未配置 GMKey，请检查配置。");
-        using var request = new HttpRequestMessage(order == null ? HttpMethod.Get : HttpMethod.Post,
+        using var request = new HttpRequestMessage(order == null && edit == null ? HttpMethod.Get : HttpMethod.Post,
             $"http://127.0.0.1:{host.ActivePorts.Http}/admin/gm/{endpoint}");
         request.Headers.Add("GMKey", key);
         if (order != null)
@@ -32,6 +32,8 @@ internal sealed class GrantClient(Layout files, LocalServer host)
                 ["uid"] = order.Uid.ToString(), ["itemId"] = order.ItemId, ["count"] = order.Count.ToString(),
                 ["requestId"] = order.RequestId.ToString()
             });
+        if (edit != null)
+            request.Content = new StringContent(JsonSerializer.Serialize(edit, JsonOptions), System.Text.Encoding.UTF8, "application/json");
         using var response = await GmHttp.SendAsync(request);
         response.EnsureSuccessStatusCode();
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());

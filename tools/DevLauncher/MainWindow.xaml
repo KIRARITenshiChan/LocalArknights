@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:local="clr-namespace:DevLauncher"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LocalArknights · 开发启动器" Width="822" Height="706" MinWidth="762" MinHeight="648"
+        Title="LocalArknights · 开发启动器" Width="822" Height="706" MinWidth="800" MinHeight="648"
         WindowStartupLocation="CenterScreen" Background="#F3F5F8" Foreground="#192639"
         FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" Closing="OnClosing">
     <Window.Resources>
@@ -159,6 +159,7 @@
             </Grid>
             <local:GrantPage Tag="GM 发放" Visibility="Collapsed"/>
             <local:GrantPage Tag="商城" IsMall="True" Visibility="Collapsed"/>
+            <local:OperatorPage Tag="干员" Visibility="Collapsed"/>
         </Grid>
         <DockPanel Grid.Row="2" Margin="-7,12,-7,0">
             <Button DockPanel.Dock="Right" Style="{StaticResource Link}" x:Name="ClientButton" Content="打开官方启动器  ↗" ToolTip="仅打开本机官方启动器，不修改网络设置" Click="OpenClick"/>

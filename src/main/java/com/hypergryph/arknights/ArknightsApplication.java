@@ -66,6 +66,9 @@ public class ArknightsApplication {
     public static JSONObject campaignStages;   // data/battle/campaignStages.json → CampaignStage（非永久剿灭关）
     public static JSONObject normalGachaData;
     public static JSONObject uniequipTable;
+    public static JSONObject charEquip;
+    public static JSONObject favorTable;
+    public static java.util.Map<String, String> skillNames = java.util.Map.of();
     public static JSONObject charPatchTable;   // char_patch_table.json（阿米娅三套模板）
     public static JSONObject mailTable;        // data/mail/mail_table.json（本地邮件定义）
     public static JSONObject skinGoodList;
@@ -221,7 +224,9 @@ public class ArknightsApplication {
                  "EXCLUSIVE_TKT_GACHA", "EXCLUSIVE_TKT_GACHA_10",
                  "CLASSIC_TKT_GACHA", "TKT_TRY" -> 3;
             case "LGG_SHD", "HGG_SHD" -> 4;
-            case "VOUCHER_PICK", "OPTIONAL_VOUCHER_PICK", "MATERIAL_ISSUE_VOUCHER", "VOUCHER_LEVELMAX_5",
+            case "VOUCHER_PICK", "OPTIONAL_VOUCHER_PICK", "MATERIAL_ISSUE_VOUCHER",
+                 "VOUCHER_SKILL_SPECIALLEVELMAX_4", "VOUCHER_SKILL_SPECIALLEVELMAX_5", "VOUCHER_SKILL_SPECIALLEVELMAX_6",
+                 "VOUCHER_LEVELMAX_4", "VOUCHER_LEVELMAX_5", "VOUCHER_LEVELMAX_6",
                  "VOUCHER_ELITE_II_5", "VOUCHER_ELITE_II_4", "VOUCHER_ELITE_II_6", "RENAMING_CARD", "AP_SUPPLY" -> 5;
             case "DIAMOND" -> 6;
             case "CHAR" -> 7;
@@ -596,7 +601,18 @@ public class ArknightsApplication {
             campaignStages = new JSONObject();
         }
         campaignRewards = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/data/battle/campaignRewards.json").getJSONObject("equipDict");
-        uniequipTable = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/data/excel/uniequip_table.json").getJSONObject("equipDict");
+        String excel = System.getProperty("user.dir") + "/data/excel/";
+        JSONObject modules = IOTools.ReadJsonFile(excel + "uniequip_table.json");
+        uniequipTable = modules.getJSONObject("equipDict");
+        charEquip = modules.getJSONObject("charEquip");
+        favorTable = IOTools.ReadJsonFile(excel + "favor_table.json");
+        JSONObject skills = IOTools.ReadJsonFile(excel + "skill_table.json");
+        var names = new java.util.HashMap<String, String>();
+        for (String id : skills.keySet()) {
+            JSONArray levels = skills.getJSONObject(id).getJSONArray("levels");
+            if (levels != null && !levels.isEmpty()) names.put(id, levels.getJSONObject(0).getString("name"));
+        }
+        skillNames = names;
         charPatchTable = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/data/excel/char_patch_table.json");
         com.hypergryph.arknights.core.voucher.VoucherTable.load();
         mailTable = IOTools.ReadJsonFile(System.getProperty("user.dir") + "/data/mail/mail_table.json");

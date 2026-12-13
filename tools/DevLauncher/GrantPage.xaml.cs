@@ -43,7 +43,7 @@ public partial class GrantPage : UserControl
     {
         catalog = entries;
         string? selected = Group;
-        string[] priority = IsMall ? ["限定", "周期", "收藏", "签到"] : ["资源", "材料", "信物", "干员"];
+        string[] priority = IsMall ? ["限定", "周期", "收藏", "签到"] : ["资源", "材料", "养成", "信物", "干员"];
         var available = entries.Select(x => x.Category).ToHashSet();
         string[] groups = [.. IsMall ? new[] { "全部" } : Array.Empty<string>(),
             .. priority.Where(x => entries.Length == 0 || available.Contains(x)), .. available.Except(priority).Order()];

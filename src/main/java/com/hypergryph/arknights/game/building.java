@@ -167,7 +167,6 @@ public class building {
     private static JSONObject FURNITURE_GROUPS;
     private static final double HIRE_REFRESH_POINT = 4320000;
     private static final double LABOR_POINT_PER_DRONE = 360;
-    private static final double CLUE_EXCHANGE_POINTS = 7200000;
     private static volatile JSONObject MEETING_DATA_CACHE = null;
 
     private static JSONObject meetingDataConfig() {
@@ -226,6 +225,88 @@ public class building {
         }
     }
 
+    static boolean ensureWorkstations(JSONObject slot) {
+        String type = slot.getString("roomId");
+        if (slot.getIntValue("state") != 2 || !("POWER".equals(type) || "MEETING".equals(type))) return false;
+        loadLayout();
+        JSONArray phases = ROOMS_TABLE.getJSONObject(type).getJSONArray("phases");
+        int max = phases.getJSONObject(Math.min(phases.size(), Math.max(1, slot.getIntValue("level"))) - 1)
+                .getIntValue("maxStationedNum");
+        JSONArray ids = slot.getJSONArray("charInstIds");
+        if (ids != null && ids.size() >= max) return false;
+        if (ids == null) slot.put("charInstIds", ids = new JSONArray());
+        while (ids.size() < max) ids.add(-1);
+        return true;
+    }
+
+    static void advanceMeetings(JSONObject user, long now, JSONObject delta) {
+        JSONObject base = user.getJSONObject("building");
+        JSONObject slots = base == null ? null : base.getJSONObject("roomSlots");
+        JSONObject rooms = base == null ? null : base.getJSONObject("rooms");
+        JSONObject meetings = rooms == null ? null : rooms.getJSONObject("MEETING");
+        if (slots == null || meetings == null) return;
+        for (String key : meetings.keySet()) {
+            JSONObject slot = slots.getJSONObject(key), node = meetings.getJSONObject(key);
+            if (node == null || slot == null || slot.getIntValue("state") != 2 || !"MEETING".equals(slot.getString("roomId"))) continue;
+            advanceMeeting(user, slot, node, now);
+            if (delta != null) {
+                if (delta.get("MEETING") == null) delta.put("MEETING", new JSONObject(true));
+                delta.getJSONObject("MEETING").put(key, node);
+            }
+        }
+    }
+
+    // Collection is independent of the 24h exchange. Keep accumulated points while paused.
+    static void advanceMeeting(JSONObject user, JSONObject slot, JSONObject node, long now) {
+        loadLayout();
+        JSONArray stock = node.getJSONArray("ownStock");
+        if (stock == null) node.put("ownStock", stock = new JSONArray());
+        int cap = clueStockCap();
+        int limit = meetingDataConfig().getIntValue("socialResourceLimit");
+        if (limit <= 0) limit = 7200000;
+        long last = node.getLongValue("lastUpdateTime");
+        long points = Math.max(0, Math.min(limit, node.getLongValue("processPoint")));
+        // Earlier builds counted down. A zero with no running timer was idle.
+        if (!node.getBooleanValue("gatheredPoints")) {
+            if (points > 0) points = limit - points;
+            node.put("gatheredPoints", true);
+        }
+        JSONArray ids = slot.getJSONArray("charInstIds");
+        JSONObject troop = user.getJSONObject("troop");
+        JSONObject chars = troop == null ? null : troop.getJSONObject("chars");
+        boolean staffed = false;
+        for (int i = 0; chars != null && ids != null && i < ids.size(); i++) {
+            if (ids.getIntValue(i) > 0 && chars.containsKey(ids.getString(i))) staffed = true;
+        }
+        if (staffed && stock.size() < cap && last > 0 && last < now && node.getIntValue("state") == 1) {
+            double oldSpeed = Math.max(0, node.getDoubleValue("speed"));
+            points += Math.round((now - last) * oldSpeed);
+            while (points >= limit && stock.size() < cap) {
+                stock.add(makeClueItem(user, null, missingFaction(node), now, stock.size() + 1));
+                points -= limit;
+            }
+            if (stock.size() >= cap) points = 0;
+        }
+        long day = dailyResetTs(now);
+        if (staffed && node.getLongValue("clueProduceTs") < day &&
+                (!(node.get("dailyReward") instanceof JSONObject reward) || reward.isEmpty())) {
+            node.put("dailyReward", makeClueItem(user, null, missingFaction(node), now, 0));
+            node.put("clueProduceTs", day);
+        }
+        double bonus = stationBonus(slot, chars, "MEETING", "线索搜集");
+        JSONObject buff = node.getJSONObject("buff");
+        if (buff == null) node.put("buff", buff = new JSONObject(true));
+        buff.put("speed", bonus);
+        boolean active = staffed && stock.size() < cap;
+        long speed = active ? Math.max(1, Math.round(meetingGatheringSpeed(slot.getIntValue("level"))
+                * (1 + meetingBasicSpeedBuff() + bonus))) : 0;
+        node.put("state", active ? 1 : 0);
+        node.put("processPoint", points);
+        node.put("speed", speed);
+        node.put("lastUpdateTime", now);
+        node.put("completeWorkTime", active ? now + (limit - points + speed - 1) / speed : -1L);
+    }
+
     private static int clueStockCap() {
         try {
             int v = meetingDataConfig().getIntValue("socialSlotNum");
@@ -266,20 +347,8 @@ public class building {
         return changed;
     }
 
-    public static boolean advanceBuildingTime(JSONObject userData, long now) {
-        loadLayout();
-        JSONObject building = userData.getJSONObject("building");
-        if (building == null) {
-            return false;
-        }
+    private static boolean advanceLabor(JSONObject building, long now) {
         boolean dirty = false;
-
-        if (sanitizeRoomSlots(building, userData)) {
-            dirty = true;
-        }
-
-        refreshLaborBuffSpeed(building, userData);
-
         JSONObject status = building.getJSONObject("status");
         JSONObject labor = status == null ? null : status.getJSONObject("labor");
         if (labor != null) {
@@ -291,7 +360,7 @@ public class building {
                 dirty = true;
             } else if (max > 0) {
                 double buff = labor.getDoubleValue("buffSpeed");
-                double rate = 1.0 + Math.max(0, buff);          // ??
+                double rate = 1.0 + Math.max(0, buff);
                 double pp = labor.getDoubleValue("processPoint") + (now - last) * rate;
                 boolean changed = false;
                 while (pp >= LABOR_POINT_PER_DRONE && value < max) {
@@ -308,130 +377,48 @@ public class building {
                 labor.put("processPoint", (long) Math.round(pp));
                 labor.put("lastUpdateTime", now);
                 if (changed) {
-                    ArknightsApplication.LOGGER.info("[building] 无人机回??{}/{}（buffSpeed={}?", value, max, buff);
+                    ArknightsApplication.LOGGER.info("[building] 无人机恢复 {}/{} (buffSpeed={})", value, max, buff);
                 }
                 dirty = true;
             }
         }
 
+        return dirty;
+    }
+
+    public static boolean advanceBuildingTime(JSONObject userData, long now) {
+        loadLayout();
+        JSONObject building = userData.getJSONObject("building");
+        if (building == null) {
+            return false;
+        }
+        boolean dirty = false;
+
+        if (sanitizeRoomSlots(building, userData)) {
+            dirty = true;
+        }
+
+        refreshLaborBuffSpeed(building, userData);
+
+        dirty |= advanceLabor(building, now);
+
         JSONObject rooms = building.getJSONObject("rooms");
         JSONObject slots = building.getJSONObject("roomSlots");
         dirty |= repairRoomData(userData) > 0;
         dirty |= !advanceProduction(building, now).isEmpty();
+        dirty |= !BuildingTrust.refresh(building, dailyResetTs(now)).isEmpty();
 
         JSONObject meetingRooms = rooms == null ? null : rooms.getJSONObject("MEETING");
         if (meetingRooms != null && !meetingRooms.isEmpty()) {
-            long dailyStart = dailyResetTs(now);
             for (String slotId : new ArrayList<>(meetingRooms.keySet())) {
                 JSONObject node = meetingRooms.getJSONObject(slotId);
                 if (node == null) {
                     continue;
                 }
                 JSONObject slot = slots == null ? null : slots.getJSONObject(slotId);
-                JSONArray stationed = slot == null ? null : slot.getJSONArray("charInstIds");
-                int onDuty = 0;
-                if (stationed != null) {
-                    for (int i = 0; i < stationed.size(); i++) {
-                        Integer v = stationed.getInteger(i);
-                        if (v != null && v > 0) {
-                            onDuty++;
-                        }
-                    }
-                }
-                long produced = node.getLongValue("clueProduceTs");
-                Object pendingRaw = node.get("dailyReward");
-                boolean hasPending = pendingRaw instanceof JSONObject && !((JSONObject) pendingRaw).isEmpty();
-                if (onDuty > 0 && produced < dailyStart && !hasPending) {
-                    node.put("dailyReward", makeClueItem(userData, null, missingFaction(node), now, 1));
-                    node.put("clueProduceTs", dailyStart);
-                    dirty = true;
-                    ArknightsApplication.LOGGER.info("[building] meeting {} daily clue ready in dailyReward (onDuty={})",
-                            slotId, onDuty);
-                }
-                JSONObject board = node.getJSONObject("board");
-                int factionsOnBoard = board == null ? 0 : board.size();
-                long last = node.getLongValue("lastUpdateTime");
-                // 官服公式（building_data.meetingData）：speed = gatheringSpeed × (1 + basicSpeedBuff + 干员加成)
-                int meetLevel = slot == null ? 1 : Math.max(1, slot.getIntValue("level"));
-                double baseGather = meetingGatheringSpeed(meetLevel);
-                double basicBuff = meetingBasicSpeedBuff();
-                JSONObject buffNode = node.getJSONObject("buff");
-                double opBuff = buffNode == null ? 0 : buffNode.getDoubleValue("speed");
-                double speed = Math.max(1, baseGather * (1 + basicBuff + opBuff));
-                node.put("speed", (long) Math.round(speed));
-                double pp = node.getDoubleValue("processPoint");
-                JSONObject infoShareNode = node.getJSONObject("infoShare");
-                boolean exchanging = infoShareNode != null && infoShareNode.getLongValue("ts") > 0;
-                if (factionsOnBoard >= 7) {
-                    if (pp <= 0) {
-                        pp = CLUE_EXCHANGE_POINTS;
-                        node.put("clueExchangeStartedTs", now);
-                        dirty = true;
-                        ArknightsApplication.LOGGER.info("[building] 会?室线?流开始（7 条齐?");
-                    }
-                } else if (onDuty > 0 && !exchanging) {
-                    // 干员进驻后自动收集线索：每 socialResourceLimit(7200000) 点产出一条，
-                    // 库存上限 socialSlotNum(10) 条，满了就停在 0 点。
-                    if (pp <= 0) {
-                        pp = CLUE_EXCHANGE_POINTS;
-                    }
-                }
-                if (pp > 0 && last > 0 && last <= now) {
-                    long elapsed = now - last;
-                    double left = pp - elapsed * speed;
-                    if (factionsOnBoard >= 7 || exchanging) {
-                        if (left <= 0) {
-                            left = 0;
-                            JSONObject isNode = node.getJSONObject("infoShare");
-                            if (isNode == null) {
-                                isNode = new JSONObject(true);
-                                isNode.put("ts", 0L);
-                                node.put("infoShare", isNode);
-                            }
-                            isNode.put("reward", 1);
-                            node.put("clueExchangeReady", true);
-                            ArknightsApplication.LOGGER.info("[building] info share expired, waiting to claim");
-                            dirty = true;
-                        }
-                        node.put("processPoint", (long) Math.round(left));
-                        node.put("completeWorkTime", now + (long) Math.ceil(left / speed));
-                        dirty = true;
-                    } else if (onDuty > 0) {
-                        // 自动收集：把这段时间的进度结算成线索
-                        JSONArray stock = node.getJSONArray("ownStock");
-                        if (stock == null) {
-                            stock = new JSONArray();
-                            node.put("ownStock", stock);
-                        }
-                        int collected = 0;
-                        int cap = clueStockCap();
-                        while (left <= 0) {
-                            if (stock.size() >= cap) {
-                                left = 0;
-                                break;
-                            }
-                            String faction = missingFaction(node);
-                            stock.add(makeClueItem(userData, null, faction, now, stock.size() + 1));
-                            collected++;
-                            left += CLUE_EXCHANGE_POINTS;
-                        }
-                        if (collected > 0) {
-                            dirty = true;
-                            ArknightsApplication.LOGGER.info("[building] meeting {} 自动收集线索 {} 条（库存 {}）",
-                                    slotId, collected, stock.size());
-                        }
-                        node.put("processPoint", (long) Math.round(Math.max(0, left)));
-                        node.put("completeWorkTime", now + (long) Math.ceil(Math.max(0, left) / speed));
-                        dirty = true;
-                    } else {
-                        node.put("processPoint", (long) Math.round(Math.max(0, pp)));
-                        node.put("completeWorkTime", now + (long) Math.ceil(Math.max(0, pp) / speed));
-                    }
-                } else {
-                    node.put("processPoint", (long) Math.round(Math.max(0, pp)));
-                    node.put("completeWorkTime", now + (long) Math.ceil(Math.max(0, pp) / speed));
-                }
-                node.put("lastUpdateTime", now);
+                if (slot == null || slot.getIntValue("state") != 2 || !"MEETING".equals(slot.getString("roomId"))) continue;
+                advanceMeeting(userData, slot, node, now);
+                dirty = true;
                 JSONObject infoShare = node.getJSONObject("infoShare");
                 if (infoShare != null) {
                     long shareTs = infoShare.getLongValue("ts");
@@ -1029,6 +1016,12 @@ public class building {
                 rooms.put(roomType, bucket);
             }
             JSONObject node = bucket.getJSONObject(slotId);
+            if (ensureWorkstations(slot)) fixed++;
+            if (node != null && ("POWER".equals(roomType) || "MEETING".equals(roomType))
+                    && (node.get("presetQueue") == null || node.get("presetQueue") instanceof Number)) {
+                node.put("presetQueue", new JSONArray());
+                fixed++;
+            }
 
             if ("MANUFACTURE".equals(roomType)) {
                 int cap = manufactOutputCapacity(level);
@@ -1262,6 +1255,10 @@ public class building {
     }
 
     private static double powerLaborSpeed(JSONObject slot, JSONObject troopChars) {
+        return stationBonus(slot, troopChars, "POWER", "无人机");
+    }
+
+    private static double stationBonus(JSONObject slot, JSONObject troopChars, String type, String keyword) {
         if (slot == null || troopChars == null) {
             return 0;
         }
@@ -1276,11 +1273,11 @@ public class building {
             if (instId <= 0) {
                 continue;
             }
-            stationed++;
             JSONObject c = troopChars.getJSONObject(String.valueOf(instId));
             if (c == null) {
                 continue;
             }
+            stationed++;
             int phase = c.getIntValue("evolvePhase");
             int level = c.getIntValue("level");
             String charId = c.getString("charId");
@@ -1295,33 +1292,34 @@ public class building {
                 if (buffData == null) {
                     continue;
                 }
-                for (int k = 0; k < buffData.size(); k++) {
+                for (int k = buffData.size() - 1; k >= 0; k--) {
                     JSONObject bd = buffData.getJSONObject(k);
                     String buffId = bd.getString("buffId");
                     JSONObject cond = bd.getJSONObject("cond");
                     if (cond != null) {
                         int needPhase = phaseOf(cond.getString("phase"));
-                        if (phase < needPhase || level < cond.getIntValue("level")) {
+                        if (phase < needPhase || (phase == needPhase && level < cond.getIntValue("level"))) {
                             continue;                       // ?能未解锁
                         }
                     }
                     JSONObject buff = BUILDING_BUFFS == null ? null : BUILDING_BUFFS.getJSONObject(buffId);
-                    if (buff == null || !"POWER".equals(buff.getString("roomType"))) {
+                    if (buff == null || !type.equals(buff.getString("roomType"))) {
                         continue;
                     }
                     String desc = buff.getString("description");
-                    if (desc == null || !desc.contains("无人?")) {
+                    if (desc == null || !desc.contains(keyword)) {
                         continue;
                     }
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\+(\\d+(?:\\.\\d+)?)%")
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![-0-9.])(\\d+(?:\\.\\d+)?)%")
                             .matcher(desc.replaceAll("<[^>]+>", ""));
                     if (m.find()) {
                         sum += Double.parseDouble(m.group(1)) / 100.0;
+                        break;
                     }
                 }
             }
         }
-        return stationed > 0 ? 0.05 + sum : 0;
+        return stationed > 0 ? ("POWER".equals(type) ? 0.05 : 0) + sum : 0;
     }
 
     private static int phaseOf(String phase) {
@@ -1962,8 +1960,9 @@ public class building {
             r.put("buff", buff);
             r.put("startApCounter", new JSONObject(true));
             r.put("mustgetClue", new JSONArray());
-            r.put("state", 1);
-            r.put("speed", 115);
+            r.put("state", 0);
+            r.put("speed", 0);
+            r.put("gatheredPoints", true);
             r.put("processPoint", 0);
             r.put("ownStock", new JSONArray());
             r.put("receiveStock", new JSONArray());
@@ -2059,7 +2058,8 @@ public class building {
         boolean fixed = false;
         JSONObject tpl = defaultRoomData("MEETING", 1, now);
         for (String key : new ArrayList<>(tpl.keySet())) {
-            if (key.equals("lastUpdateTime") || key.equals("completeWorkTime") || key.equals("presetQueue")) {
+            if (key.equals("lastUpdateTime") || key.equals("completeWorkTime") || key.equals("presetQueue")
+                    || key.equals("gatheredPoints")) {
                 continue;
             }
             if (!node.containsKey(key)) {
@@ -2566,6 +2566,7 @@ public class building {
             owners.add(charInstId);
         }
         node.put("owners", owners);
+        JSONObject bubbles = BuildingTrust.refresh(building, dailyResetTs(ArknightsApplication.getTimestamp()));
         userDao.setUserData(account.getUid(), userData);
 
         JSONObject nodeDelta = new JSONObject(true);
@@ -2575,6 +2576,7 @@ public class building {
         JSONObject roomsDelta = new JSONObject(true);
         roomsDelta.put(roomType, roomDelta);
         JSONObject buildingDelta = new JSONObject(true);
+        if (!bubbles.isEmpty()) buildingDelta.put("chars", bubbles);
         buildingDelta.put("rooms", roomsDelta);
 
         JSONObject modified = new JSONObject(true);
@@ -2588,7 +2590,7 @@ public class building {
         return result;
     }
 
-    @PostMapping(value = {"/getClueBox"}, produces = {"application/json;charset=UTF-8"})
+    @PostMapping(value = {"/getClueBox", "/updateWaitingClue"}, produces = {"application/json;charset=UTF-8"})
     public JSONObject getClueBox(@RequestHeader(value = "secret", required = false) String secret,
                                  @RequestBody JSONObject jsonBody,
                                  HttpServletRequest request, HttpServletResponse response) {
@@ -2601,6 +2603,9 @@ public class building {
         JSONObject userData = JSON.parseObject(account.getUser());
         JSONObject building = userData.getJSONObject("building");
         JSONArray box = new JSONArray();
+        JSONObject progress = new JSONObject(true);
+        advanceMeetings(userData, ArknightsApplication.getTimestamp(), progress);
+        if (!progress.isEmpty()) userDao.setUserData(account.getUid(), userData);
         JSONObject rooms = building == null ? null : building.getJSONObject("rooms");
         JSONObject meeting = rooms == null ? null : rooms.getJSONObject("MEETING");
         if (meeting != null) {
@@ -2616,6 +2621,11 @@ public class building {
         }
         JSONObject modified = new JSONObject(true);
         modified.put("pushFlags", new JSONObject(true));
+        if (!progress.isEmpty()) {
+            JSONObject changes = new JSONObject(true);
+            changes.put("rooms", progress);
+            modified.put("building", changes);
+        }
         JSONObject playerDataDelta = new JSONObject(true);
         playerDataDelta.put("modified", modified);
         playerDataDelta.put("deleted", new JSONObject(true));
@@ -2778,7 +2788,7 @@ public class building {
         return result;
     }
 
-    private static long dailyResetTs(long now) {
+    static long dailyResetTs(long now) {
         java.time.ZoneId zone = java.time.ZoneId.of("Asia/Shanghai");
         java.time.ZonedDateTime t = java.time.Instant.ofEpochSecond(now).atZone(zone);
         java.time.ZonedDateTime reset = t.withHour(4).withMinute(0).withSecond(0).withNano(0);
@@ -3245,18 +3255,18 @@ public class building {
     private static JSONObject makeClueItem(JSONObject userData, String accountUid, String faction, long now, int seq) {
         String uid = accountUid;
         if (uid == null || uid.isEmpty()) {
-            uid = userData == null ? null : userData.getString("uid");
+            uid = userData == null || userData.getJSONObject("status") == null ? null : userData.getJSONObject("status").getString("uid");
         }
         if (uid == null || uid.isEmpty()) {
             uid = "10000001";
         }
         JSONObject status = userData == null ? null : userData.getJSONObject("status");
-        String[] factions = {"RHINE", "PENGUIN", "BLACKSTEEL", "URSUS", "GLASGOW", "KJERAG"};
+        String[] factions = {"RHINE", "PENGUIN", "BLACKSTEEL", "URSUS", "GLASGOW", "KJERAG", "RHODES"};
         String type = faction != null ? faction : factions[(int) (Math.random() * factions.length)];
         JSONObject clue = new JSONObject(true);
         clue.put("id", uid + "#" + seq + "#" + now);
         clue.put("type", type);
-        clue.put("number", (int) (Math.random() * 7) + 1);
+        clue.put("number", List.of(factions).indexOf(type) + 1);
         clue.put("uid", uid);
         clue.put("name", status == null ? "" : status.getString("nickName"));
         clue.put("nickNum", status == null ? "" : status.getString("nickNumber"));
@@ -3704,6 +3714,12 @@ public class building {
             ownStock = new JSONArray();
             node.put("ownStock", ownStock);
         }
+        advanceMeetings(userData, ArknightsApplication.getTimestamp(), null);
+        if (ownStock.size() >= clueStockCap()) {
+            bad.put("result", 1);
+            bad.put("error", "线索库存已满");
+            return bad;
+        }
         // 手动领取每日线索：把 dailyReward 里待领的那条移进库存
         Object pendingRaw = node.get("dailyReward");
         JSONObject pending = pendingRaw instanceof JSONObject ? (JSONObject) pendingRaw : null;
@@ -3717,6 +3733,7 @@ public class building {
         node.put("dailyReward", null);
         long now = ArknightsApplication.getTimestamp();
         node.put("clueProduceTs", dailyResetTs(now));
+        advanceMeetings(userData, now, null);
         userDao.setUserData(account.getUid(), userData);
         ArknightsApplication.LOGGER.info("[building] 领取每日线索 {} {} -> ownStock {}",
                 pending.getString("type"), pending.getString("id"), ownStock.size());
@@ -4112,6 +4129,7 @@ public class building {
             typeBucket = new JSONObject(true);
             rooms.put(roomId, typeBucket);
         }
+        ensureWorkstations(slot);
         JSONObject roomData = defaultRoomData(roomId, Math.max(1, slot.getIntValue("level")), now);
         typeBucket.put(roomSlotId, roomData);
 
@@ -4261,8 +4279,7 @@ public class building {
         }
 
         for (Integer instId : wanted) {
-            if (!troopChars.containsKey(String.valueOf(instId))
-                    && !buildingChars.containsKey(String.valueOf(instId))) {
+            if (!troopChars.containsKey(String.valueOf(instId))) {
                 result.put("result", 1);
                 result.put("error", "unknown charInstId: " + instId);
                 return result;
@@ -4277,6 +4294,16 @@ public class building {
         java.util.Set<String> touchedSlots = new java.util.LinkedHashSet<>();
         java.util.Set<String> touchedTraining = new java.util.LinkedHashSet<>();
 
+        repairRoomData(userData);
+        // Settle the previous shift before changing power station speed.
+        boolean powerShift = "POWER".equals(roomId);
+        for (int worker : wanted) {
+            JSONObject c = buildingChars.getJSONObject(String.valueOf(worker));
+            JSONObject source = c == null ? null : roomSlots.getJSONObject(c.getString("roomSlotId"));
+            if (source != null && "POWER".equals(source.getString("roomId"))) powerShift = true;
+        }
+        if (powerShift) advanceLabor(building, now);
+        advanceMeetings(userData, now, null);
         advanceRoom(building, roomSlotId, now, null);
         JSONArray oldIds = slot.getJSONArray("charInstIds");
         
@@ -4416,6 +4443,13 @@ public class building {
         }
 
         for (String id : touchedSlots) advanceRoom(building, id, now, changedRooms);
+        if (powerShift) {
+            refreshLaborBuffSpeed(building, userData);
+            changedRooms.put("POWER", building.getJSONObject("rooms").getJSONObject("POWER"));
+        }
+        advanceMeetings(userData, now, changedRooms);
+        JSONObject bubbles = BuildingTrust.refresh(building, dailyResetTs(now));
+        for (String id : bubbles.keySet()) charsDelta.put(id, buildingChars.getJSONObject(id));
         userDao.setUserData(account.getUid(), userData);
 
         JSONObject slotsDelta = new JSONObject(true);
@@ -4446,6 +4480,7 @@ public class building {
 
         JSONObject buildingDelta = new JSONObject(true);
         buildingDelta.put("roomSlots", slotsDelta);
+        if (powerShift) buildingDelta.put("status", building.getJSONObject("status"));
         if (!changedRooms.isEmpty()) {
             buildingDelta.put("rooms", changedRooms);
         }
@@ -5654,6 +5689,13 @@ public class building {
                 }
             }
         }
+        JSONObject owned = userData.getJSONObject("troop").getJSONObject("chars").getJSONObject(String.valueOf(charInstId));
+        if (charInstId > 0 && owned == null) {
+            JSONObject bad = new JSONObject(true);
+            bad.put("result", 1);
+            bad.put("error", "干员不存在");
+            return bad;
+        }
         assist.set(type, charInstId > 0 ? charInstId : -1);
 
         JSONObject buildingChars = building.getJSONObject("chars");
@@ -5662,18 +5704,15 @@ public class building {
             building.put("chars", buildingChars);
         }
         if (charInstId > 0 && !buildingChars.containsKey(String.valueOf(charInstId))) {
-            JSONObject entry = new JSONObject(true);
-            entry.put("lastApAddTime", ArknightsApplication.getTimestamp());
-            buildingChars.put(String.valueOf(charInstId), entry);
+            buildingChars.put(String.valueOf(charInstId),
+                    defaultBuildingChar(owned.getString("charId"), ArknightsApplication.getTimestamp()));
         }
 
+        BuildingTrust.refresh(building, dailyResetTs(ArknightsApplication.getTimestamp()));
         userDao.setUserData(account.getUid(), userData);
 
         JSONObject Building = new JSONObject(true);
-        Building.put("roomSlots", building.getJSONObject("roomSlots"));
-        Building.put("rooms", building.getJSONObject("rooms"));
         Building.put("chars", building.getJSONObject("chars"));
-        Building.put("status", building.getJSONObject("status"));
         Building.put("assist", assist);
 
         JSONObject modified = new JSONObject(true);
@@ -5752,62 +5791,32 @@ public class building {
         return result;
     }
 
-    @PostMapping(value = {"/gainIntimacy"}, produces = {"application/json;charset=UTF-8"})
+    @PostMapping({"/gainIntimacy", "/gainAssistIntimacy", "/confirmPrivateDormIntimacy", "/gainAllIntimacy"})
     public JSONObject gainIntimacy(@RequestHeader(value = "secret", required = false) String secret,
-                                   @RequestBody JSONObject jsonBody,
+                                   @RequestBody(required = false) JSONObject body,
                                    HttpServletRequest request, HttpServletResponse response) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[" + "/" + clientIp + "] /building/gainIntimacy charInstId="
-                + jsonBody.getString("charInstId"));
-        if (!checkAccount(secret)) {
-            return createError(secret, response);
+        if (!checkAccount(secret)) return createError(secret, response);
+        String action = request.getRequestURI().substring(request.getRequestURI().lastIndexOf('/') + 1);
+        String kind = switch (action) {
+            case "gainIntimacy" -> "normal";
+            case "gainAssistIntimacy" -> "assist";
+            case "confirmPrivateDormIntimacy" -> "private";
+            case "gainAllIntimacy" -> null;
+            default -> throw new IllegalArgumentException("未知信赖操作");
+        };
+        Account account = userDao.queryAccountBySecret(secret).get(0);
+        JSONObject user = JSON.parseObject(account.getUser());
+        String target = kind == null || body == null ? null : body.getString("charInstId");
+        if (kind != null && (target == null || !user.getJSONObject("building").getJSONObject("chars").containsKey(target))) {
+            JSONObject error = new JSONObject();
+            error.put("result", 1);
+            error.put("error", "干员不存在");
+            return error;
         }
-        List<Account> accounts = userDao.queryAccountBySecret(secret);
-        Account account = accounts.get(0);
-        JSONObject userData = JSON.parseObject(account.getUser());
-        int instId = jsonBody.getIntValue("charInstId");
-        JSONObject troop = userData.getJSONObject("troop");
-        JSONObject chars = troop == null ? null : troop.getJSONObject("chars");
-        JSONObject charDelta = new JSONObject(true);
-        if (chars != null && chars.getJSONObject(String.valueOf(instId)) != null) {
-            JSONObject c = chars.getJSONObject(String.valueOf(instId));
-            int favor = c.getIntValue("favorPoint") + 1;
-            c.put("favorPoint", favor);
-            charDelta.put(String.valueOf(instId), c);
-        com.hypergryph.arknights.core.function.MissionHelper.addProgress(userData, "GainIntimacy", 1);
-            userDao.setUserData(account.getUid(), userData);
-        }
-        JSONObject modified = new JSONObject(true);
-        modified.put("building", buildingForDelta(userData.getJSONObject("building")));
-        JSONObject troopDelta = new JSONObject(true);
-        troopDelta.put("chars", charDelta);
-        modified.put("troop", troopDelta);
-        JSONObject playerDataDelta = new JSONObject(true);
-        playerDataDelta.put("modified", modified);
-        playerDataDelta.put("deleted", new JSONObject(true));
-        JSONObject result = new JSONObject(true);
-        result.put("playerDataDelta", playerDataDelta);
+        JSONObject result = BuildingTrust.claim(user, target, kind, dailyResetTs(ArknightsApplication.getTimestamp()));
+        if (!result.getJSONObject("playerDataDelta").getJSONObject("modified").isEmpty())
+            userDao.setUserData(account.getUid(), user);
         return result;
-    }
-
-    @PostMapping(value = {"/gainAssistIntimacy"}, produces = {"application/json;charset=UTF-8"})
-    public JSONObject gainAssistIntimacy(@RequestHeader(value = "secret", required = false) String secret,
-                                         @RequestBody JSONObject jsonBody,
-                                         HttpServletRequest request, HttpServletResponse response) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[" + "/" + clientIp + "] /building/gainAssistIntimacy charInstId="
-                + jsonBody.getString("charInstId"));
-        if (!checkAccount(secret)) {
-            return createError(secret, response);
-        }
-        if (jsonBody.get("charInstId") == null) {
-            JSONObject bad = new JSONObject(true);
-            bad.put("statusCode", 400);
-            bad.put("error", "Bad Request");
-            bad.put("message", "\"charInstId\" is required");
-            return bad;
-        }
-        return gainIntimacy(secret, jsonBody, request, response);
     }
 
     @PostMapping(value = {"/changeBGM"}, produces = {"application/json;charset=UTF-8"})

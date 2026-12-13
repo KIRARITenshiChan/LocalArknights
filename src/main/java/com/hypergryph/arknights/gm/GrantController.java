@@ -41,6 +41,20 @@ public class GrantController {
         return GrantService.grantBundle(uid, id, requestId);
     }
 
+    @GetMapping("/operators")
+    public JSONObject operators(HttpServletRequest request, @RequestHeader(value="GMKey",required=false) String key,
+                                @RequestParam("uid") long uid) {
+        if (!local(request, key)) return GrantService.error(403, "请检查本机 GM 设置");
+        return GrantService.operators(uid, null);
+    }
+
+    @PostMapping("/operator")
+    public JSONObject editOperator(HttpServletRequest request, @RequestHeader(value="GMKey",required=false) String key,
+                                   @RequestParam("uid") long uid, @RequestBody JSONObject edit) {
+        if (!local(request, key)) return GrantService.error(403, "请检查本机 GM 设置");
+        return GrantService.operators(uid, edit);
+    }
+
     @GetMapping("/players")
     public Object players(HttpServletRequest request, @RequestHeader(value="GMKey",required=false) String key) {
         if (!local(request, key)) return GrantService.error(403, "请检查本机 GM 设置");
@@ -61,7 +75,7 @@ public class GrantController {
             var history = GrantService.db().queryForList("""
                 SELECT request_id AS requestId, item_id AS itemId, kind, amount,
                        DATE_FORMAT(created_at,'%m-%d %H:%i:%s') AS created, sent_at IS NOT NULL AS sent
-                FROM localak_grant WHERE uid=? ORDER BY seq DESC LIMIT 20
+                FROM localak_grant WHERE uid=? AND kind <> 'OPERATOR_EDIT' ORDER BY seq DESC LIMIT 20
                 """, uid);
             for (var row : history) {
                 String id = (String) row.get("itemId");

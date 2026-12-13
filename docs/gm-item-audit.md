@@ -1,8 +1,8 @@
 # GM 物品核对记录
 
-核对日期为 2026-12-12。以本机开发构建的 GM 目录为准，逐个比对 `data/excel/item_table.json` 的物品 ID。
+核对日期为 2026-12-13。以本机开发构建的 GM 目录为准，逐个比对 `data/excel/item_table.json` 的物品 ID。
 
-共核对 1,603 个物品。目录包含 805 个物品，另有 441 名可获得的干员。资源 25 项、材料 344 项、信物 436 项。
+共核对 1,603 个物品。目录包含 814 个物品，另有 441 名可获得的干员。资源 25 项、材料 344 项、信物 436 项、养成 9 项。
 
 ## 本轮处理
 
@@ -17,11 +17,13 @@
 | 合约赏金、晶体合约赏金 | `crisis.shop.coin`、`crisisV2.shop.coin` | 只补 GM 余额，未新增合约商店 |
 | 无人机 | `building.status.labor.value` | 超出当前容量时整笔拒绝 |
 
+特训邀请函、特训装置和干员技巧集各有四、五、六星三个版本，位于「GM 发放 → 养成」。永久券写入 `consumable.<道具 ID>.<实例编号>`，有相同永久叠时累加，保留限时叠。使用时按实际实例扣除一张。
+
 商店列表沿用商品原始限额。余量由 `/shop/getGoodPurchaseState` 按玩家购买记录计算。库存类奖励进入背包，合成玉与龙门币分别进入 `status.diamondShard` 和 `status.gold`。
 
 ## 其余未列入 GM 的类型
 
-共 798 个物品，分为 52 类。以下统计只表示启动器能否直接发放。活动进度、限时券、道具实例、组合包和解锁记录需要各自的上下文。有些可通过对应玩法或礼包获得。
+共 789 个物品，分为 43 类。以下统计只表示启动器能否直接发放。活动进度、限时券、道具实例、组合包和解锁记录需要各自的上下文。有些可通过对应玩法或礼包获得。
 
 | 物品类型 | 数量 | 示例 | 示例 ID |
 | --- | ---: | --- | --- |
@@ -66,14 +68,5 @@
 | `OPEN_SERVER_CREDIT` | 1 | 见习笔记 | `openserver3_point_token` |
 | `RETURN_PROGRESS` | 1 | 回流累登券 | `return_progress` |
 | `SO_CHAR_EXP` | 1 | 特勤作战记录 | `so_char_exp_1` |
-| `VOUCHER_ELITE_II_4` | 1 | 专业干员特训邀请函 | `voucher_elite_II_4` |
-| `VOUCHER_ELITE_II_5` | 1 | 资深干员特训邀请函 | `voucher_elite_II_5` |
-| `VOUCHER_ELITE_II_6` | 1 | 高级资深干员特训邀请函 | `voucher_elite_II_6` |
-| `VOUCHER_LEVELMAX_4` | 1 | 专业干员特训装置 | `voucher_levelmax_4` |
-| `VOUCHER_LEVELMAX_5` | 1 | 资深干员特训装置 | `voucher_levelmax_5` |
-| `VOUCHER_LEVELMAX_6` | 1 | 高级资深干员特训装置 | `voucher_levelmax_6` |
-| `VOUCHER_SKILL_SPECIALLEVELMAX_4` | 1 | 专业干员技巧集 | `voucher_skill_specialLevelMax_4` |
-| `VOUCHER_SKILL_SPECIALLEVELMAX_5` | 1 | 资深干员技巧集 | `voucher_skill_specialLevelMax_5` |
-| `VOUCHER_SKILL_SPECIALLEVELMAX_6` | 1 | 高级资深干员技巧集 | `voucher_skill_specialLevelMax_6` |
 | `VOUCHER_SKIN` | 1 | 时装自选凭证 | `voucher_skin` |
 | `VOUCHER_SKIN_V2` | 1 | 回顾入场券 | `voucher_skin_2` |

@@ -1,0 +1,125 @@
+<UserControl x:Class="DevLauncher.OperatorPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="#192639" FontFamily="Microsoft YaHei UI" FontSize="14">
+    <UserControl.Resources>
+        <Style TargetType="ComboBox">
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="#F5F8FA"/>
+            <Setter Property="Foreground" Value="#192639"/>
+            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="BorderBrush" Value="#CBD7E0"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#DEE5EC"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Padding" Value="16,12"/>
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Caption">
+            <Setter Property="Foreground" Value="#61738A"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+        </Style>
+        <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#F5F8FA"/>
+        <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#192639"/>
+        <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#F5F8FA"/>
+        <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#192639"/>
+    </UserControl.Resources>
+    <Grid x:Name="Body">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock Text="游戏账号" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <Button DockPanel.Dock="Right" Content="刷新" Padding="15,6" Click="RefreshClick" Margin="12,0,0,0"/>
+                <ComboBox x:Name="Players" DisplayMemberPath="Label" SelectionChanged="PlayerChanged"/>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="1" Margin="0,14,0,12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="226"/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <TextBlock Text="已拥有干员" FontWeight="Bold"/>
+                        <TextBlock x:Name="Count" HorizontalAlignment="Right" Foreground="#61738A" FontSize="12"/>
+                    </DockPanel>
+                    <Border DockPanel.Dock="Top" Margin="0,10" BorderThickness="1" BorderBrush="#D1DBE5" CornerRadius="6" Padding="8,6">
+                        <Grid>
+                            <TextBlock x:Name="Hint" Text="搜索干员名称或 ID" IsHitTestVisible="False" Foreground="#8394A7"/>
+                            <TextBox x:Name="Search" BorderThickness="0" Foreground="#192639" Background="Transparent" TextChanged="Filter"/>
+                        </Grid>
+                    </Border>
+                    <ListBox x:Name="Roster" SelectionChanged="SelectOperator" BorderThickness="0" Background="White"
+                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="8,6" Margin="0,1,4,1"><ContentPresenter/></Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#F0F5F8"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#DFF5EF"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel ToolTip="{Binding CharId}">
+                                    <TextBlock Text="{Binding Name}" Foreground="#192639" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Detail}" Foreground="#577083" FontSize="12" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <Grid>
+                    <TextBlock x:Name="Empty" Text="选择账号与已拥有的干员" Foreground="#61738A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <DockPanel x:Name="Editor" Visibility="Collapsed">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,11">
+                            <TextBlock DockPanel.Dock="Right" x:Name="Identity" FontSize="12" Foreground="#61738A" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="Title" FontWeight="Bold" FontSize="18" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,9,0,0">
+                            <Button DockPanel.Dock="Right" x:Name="Save" Content="保存修改" Click="SaveClick" FontWeight="Bold"
+                                    Foreground="White" Background="#087E6D" BorderBrush="#087E6D" Padding="16,8"/>
+                            <Button DockPanel.Dock="Right" Content="还原" Click="ResetClick" Padding="14,8" Margin="10,0"/>
+                            <TextBlock x:Name="Pending" Foreground="#087E6D" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,6,0">
+                                <UniformGrid Rows="1" Margin="0,0,-8,0">
+                                    <StackPanel Margin="0,0,8,0"><TextBlock Text="精英阶段" Style="{StaticResource Caption}"/><ComboBox x:Name="Phase" SelectionChanged="UpdateLimits"/></StackPanel>
+                                    <StackPanel Margin="0,0,8,0"><TextBlock Text="等级" Style="{StaticResource Caption}"/><ComboBox x:Name="Level" SelectionChanged="UpdateLimits"/></StackPanel>
+                                    <StackPanel Margin="0,0,8,0"><TextBlock Text="潜能" Style="{StaticResource Caption}"/><ComboBox x:Name="Potential" SelectionChanged="Edited"/></StackPanel>
+                                    <StackPanel Margin="0,0,8,0"><TextBlock Text="技能等级" Style="{StaticResource Caption}"/><ComboBox x:Name="Skill" SelectionChanged="UpdateLimits"/></StackPanel>
+                                </UniformGrid>
+                                <DockPanel Margin="0,12,0,10">
+                                    <TextBlock Text="信赖" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock x:Name="Percent" DockPanel.Dock="Right" Width="55" TextAlignment="Right" VerticalAlignment="Center" Foreground="#087E6D" FontWeight="Bold"/>
+                                    <TextBox x:Name="Trust" DockPanel.Dock="Right" Padding="5,4" Margin="9,0,0,0" Width="68" Foreground="#192639"
+                                             TextAlignment="Center" MaxLength="5" TextChanged="TrustChanged" ToolTip="原始信赖点数"/>
+                                    <Slider x:Name="TrustBar" VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="1" Maximum="200"
+                                            ValueChanged="PercentChanged" ToolTip="按信赖百分比设置"/>
+                                </DockPanel>
+                                <TextBlock Text="技能专精" FontWeight="Bold" Margin="0,3,0,5"/>
+                                <StackPanel x:Name="Skills"/>
+                                <TextBlock Text="模组" FontWeight="Bold" Margin="0,10,0,5"/>
+                                <StackPanel x:Name="Modules"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <TextBlock Grid.Row="2" TextWrapping="Wrap" x:Name="Message" FontSize="13" Foreground="#516478"/>
+    </Grid>
+</UserControl>

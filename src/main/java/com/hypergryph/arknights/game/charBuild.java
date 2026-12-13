@@ -6,6 +6,8 @@ import com.hypergryph.arknights.ArknightsApplication;
 import com.hypergryph.arknights.core.dao.userDao;
 import com.hypergryph.arknights.core.decrypt.Utils;
 import com.hypergryph.arknights.core.pojo.Account;
+import com.hypergryph.arknights.core.work.OperatorDefaults;
+import com.hypergryph.arknights.core.work.processArray;
 
 import java.awt.image.AreaAveragingScaleFilter;
 import java.text.DecimalFormat;
@@ -715,211 +717,102 @@ public class charBuild {
         }
     }
 
-    @PostMapping(
-            value = {"/evolveCharUseItem"},
-            produces = {"application/json;charset=UTF-8"}
-    )
-    public JSONObject evolveCharUseItem(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /charBuild/evolveCharUseItem");
-        int charInstId = JsonBody.getIntValue("charInstId");
-        String itemId = JsonBody.getString("itemId");
-        int instId = JsonBody.getIntValue("instId");
-
-        JSONObject result = new JSONObject(true);
-        List<Account> Accounts = userDao.queryAccountBySecret(secret);
-        if (Accounts.size() != 1) {
-            result.put("result", 2);
-            result.put("error", "无法查询到此账户");
-            return result;
+    @PostMapping({"/evolveCharUseItem", "/upgradeCharLevelMaxUseItem", "/upgradeSpecializedSkillUseItem"})
+    public JSONObject trainingItem(@RequestHeader(value = "secret", required = false) String secret,
+                                   @RequestBody JSONObject body, HttpServletRequest request, HttpServletResponse response) {
+        if (!checkAccount(secret)) return createError(secret, response);
+        Account account = userDao.queryAccountBySecret(secret).get(0);
+        JSONObject user = JSONObject.parseObject(account.getUser());
+        String action = request.getRequestURI().substring(request.getRequestURI().lastIndexOf('/') + 1);
+        JSONObject result = useTrainingItem(user, action, body);
+        if (result.getIntValue("result") == 0) {
+            com.hypergryph.arknights.core.function.MissionHelper.refreshGuideV3(user);
+            userDao.setUserData(account.getUid(), user);
         }
-        Account account = (Account)Accounts.get(0);
-        if (account.getBan() == 1L) {
-            response.setStatus(500);
-            JSONObject banned = new JSONObject(true);
-            banned.put("statusCode", 403);
-            banned.put("error", "Bad Request");
-            banned.put("message", "error");
-            return banned;
-        }
-
-        JSONObject UserSyncData = JSONObject.parseObject(account.getUser());
-        JSONObject tchar = UserSyncData.getJSONObject("troop").getJSONObject("chars").getJSONObject(String.valueOf(charInstId));
-        if (tchar == null) {
-            result.put("result", 1);
-            result.put("error", "没有这个干员: " + charInstId);
-            return result;
-        }
-
-        JSONObject consumableDelta = spendConsumable(UserSyncData, itemId, instId);
-        if (consumableDelta == null) {
-            result.put("result", 1);
-            result.put("error", "没有这件特训装置: " + itemId + " / instId=" + instId);
-            return result;
-        }
-
-        String charId = tchar.getString("charId");
-        int curPhase = tchar.getIntValue("evolvePhase");
-        int maxPhase = 0;
-        JSONArray charPhases = ArknightsApplication.characterJson.getJSONObject(charId).getJSONArray("phases");
-        if (charPhases != null) {
-            maxPhase = Math.max(0, charPhases.size() - 1);
-        }
-        if (curPhase >= maxPhase) {
-            result.put("result", 1);
-            result.put("error", charId + " 已经到最高精英阶段（精" + maxPhase + "），不能用精二直升凭证");
-            return result;
-        }
-        int destPhase = Math.min(maxPhase, curPhase + 1);
-        // 按 skin_table 选有效默认皮肤（自购服装保留），再解锁技能/模组槽
-        com.hypergryph.arknights.core.work.processArray.applyEvolveSkin(tchar, charId, destPhase);
-        com.hypergryph.arknights.core.work.processArray.unlockSkillsForPhase(tchar, charId, destPhase);
-        if (destPhase >= 2) {
-            com.hypergryph.arknights.core.work.processArray.setEquipHidden(tchar, false);
-            com.hypergryph.arknights.core.work.processArray
-                    .ensureDefaultCurrentEquip(tchar, charId, destPhase);
-        }
-        tchar.put("evolvePhase", destPhase);
-        com.hypergryph.arknights.core.function.MissionHelper.refreshGuideV3(UserSyncData);
-        userDao.setUserData(account.getUid(), UserSyncData);
-
-        JSONObject charss = new JSONObject(true);
-        charss.put(String.valueOf(charInstId), tchar);
-        JSONObject troop = new JSONObject(true);
-        troop.put("chars", charss);
-
-        JSONObject modified = new JSONObject(true);
-        modified.put("consumable", consumableDelta);
-        modified.put("troop", troop);
-
-        JSONObject playerDataDelta = new JSONObject(true);
-        playerDataDelta.put("modified", modified);
-        playerDataDelta.put("deleted", new JSONObject(true));
-
-        result.put("playerDataDelta", playerDataDelta);
-        result.put("result", 0);
-        ArknightsApplication.LOGGER.info("[evolveCharUseItem] {} ({}) 精二，消耗 {}/{}", charId, charInstId, itemId, instId);
         return result;
     }
 
-    @PostMapping(
-            value = {"/upgradeCharLevelMaxUseItem"},
-            produces = {"application/json;charset=UTF-8"}
-    )
-    public JSONObject upgradeCharLevelMaxUseItem(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /charBuild/upgradeCharLevelMaxUseItem");
-        // 官方字段：charInsId / itemInsId；兼容带 t 的写法
-        int charInstId = JsonBody.containsKey("charInsId") ? JsonBody.getIntValue("charInsId") : JsonBody.getIntValue("charInstId");
-        String itemId = JsonBody.getString("itemId");
-        int instId = JsonBody.containsKey("itemInsId") ? JsonBody.getIntValue("itemInsId") : JsonBody.getIntValue("instId");
-
+    private static JSONObject rejectedItem(String reason) {
         JSONObject result = new JSONObject(true);
-        List<Account> Accounts = userDao.queryAccountBySecret(secret);
-        if (Accounts.size() != 1) {
-            result.put("result", 2);
-            result.put("error", "无法查询到此账户");
-            return result;
-        }
-        Account account = (Account)Accounts.get(0);
-        if (account.getBan() == 1L) {
-            response.setStatus(500);
-            JSONObject banned = new JSONObject(true);
-            banned.put("statusCode", 403);
-            banned.put("error", "Bad Request");
-            banned.put("message", "error");
-            return banned;
-        }
-
-        JSONObject UserSyncData = JSONObject.parseObject(account.getUser());
-        JSONObject tchar = UserSyncData.getJSONObject("troop").getJSONObject("chars").getJSONObject(String.valueOf(charInstId));
-        if (tchar == null) {
-            result.put("result", 1);
-            result.put("error", "没有这个干员: " + charInstId);
-            return result;
-        }
-
-        JSONObject consumableDelta = spendConsumable(UserSyncData, itemId, instId);
-        if (consumableDelta == null) {
-            result.put("result", 1);
-            result.put("error", "没有这件特训装置: " + itemId + " / instId=" + instId);
-            return result;
-        }
-
-        String charId = tchar.getString("charId");
-        int phase = tchar.getIntValue("evolvePhase");
-        int maxLevel = maxLevelOf(charId, phase);
-        tchar.put("level", maxLevel);
-        tchar.put("exp", 0);
-        com.hypergryph.arknights.core.function.MissionHelper.refreshGuideV3(UserSyncData);
-        userDao.setUserData(account.getUid(), UserSyncData);
-
-        JSONObject charDelta = new JSONObject(true);
-        charDelta.put("level", maxLevel);
-        charDelta.put("exp", 0);
-        JSONObject charss = new JSONObject(true);
-        charss.put(String.valueOf(charInstId), charDelta);
-        JSONObject troop = new JSONObject(true);
-        troop.put("chars", charss);
-
-        JSONObject modified = new JSONObject(true);
-        modified.put("consumable", consumableDelta);
-        modified.put("troop", troop);
-
-        JSONObject playerDataDelta = new JSONObject(true);
-        playerDataDelta.put("modified", modified);
-        playerDataDelta.put("deleted", new JSONObject(true));
-
-        result.put("playerDataDelta", playerDataDelta);
-        result.put("result", 0);
-        ArknightsApplication.LOGGER.info("[upgradeCharLevelMaxUseItem] {} ({}) -> 精{} 满级 {}", charId, charInstId, phase, maxLevel);
+        result.put("result", 1);
+        result.put("error", reason);
         return result;
     }
 
-    private static JSONObject spendConsumable(JSONObject UserSyncData, String itemId, int instId) {
-        if (itemId == null || itemId.isEmpty()) {
-            return null;
-        }
-        JSONObject consumable = UserSyncData.getJSONObject("consumable");
-        if (consumable == null) {
-            return null;
-        }
-        JSONObject byInst = consumable.getJSONObject(itemId);
-        if (byInst == null) {
-            return null;
-        }
-        JSONObject inst = byInst.getJSONObject(String.valueOf(instId));
-        if (inst == null || inst.getIntValue("count") <= 0) {
-            return null;
-        }
-        inst.put("count", 0);
-        inst.put("ts", -1);
-
-        JSONObject after = new JSONObject(true);
-        after.put("ts", -1);
-        after.put("count", 0);
-        JSONObject oneInst = new JSONObject(true);
-        oneInst.put(String.valueOf(instId), after);
-        JSONObject delta = new JSONObject(true);
-        delta.put(itemId, oneInst);
-        return delta;
-    }
-
-    private static int maxLevelOf(String charId, int phase) {
-        try {
-            JSONObject def = ArknightsApplication.characterJson.getJSONObject(charId);
-            JSONArray phases = def == null ? null : def.getJSONArray("phases");
-            if (phases != null && phase >= 0 && phase < phases.size()) {
-                int max = phases.getJSONObject(phase).getIntValue("maxLevel");
-                if (max > 0) {
-                    return max;
-                }
+    static JSONObject useTrainingItem(JSONObject user, String action, JSONObject body) {
+        String inst = body.getString(body.containsKey("charInsId") ? "charInsId" : "charInstId");
+        String stackId = body.getString(body.containsKey("itemInsId") ? "itemInsId" : "instId");
+        String itemId = body.getString("itemId");
+        JSONObject item = itemId == null ? null : ArknightsApplication.itemTable.getJSONObject(itemId);
+        JSONObject op = user.getJSONObject("troop").getJSONObject("chars").getJSONObject(inst);
+        if (op == null || item == null || stackId == null) return rejectedItem("请核对干员和道具编号");
+        String type = switch (action) {
+            case "evolveCharUseItem" -> "VOUCHER_ELITE_II_";
+            case "upgradeCharLevelMaxUseItem" -> "VOUCHER_LEVELMAX_";
+            case "upgradeSpecializedSkillUseItem" -> "VOUCHER_SKILL_SPECIALLEVELMAX_";
+            default -> throw new IllegalArgumentException("未知养成操作");
+        };
+        String id = op.getString("charId");
+        if (!(type + (getCharRarity(id) + 1)).equals(item.getString("itemType")))
+            return rejectedItem("道具类型或星级不匹配");
+        JSONObject bag = user.getJSONObject("consumable");
+        JSONObject stacks = bag == null ? null : bag.getJSONObject(itemId);
+        JSONObject stack = stacks == null ? null : stacks.getJSONObject(stackId);
+        if (stack == null || stack.getIntValue("count") <= 0 ||
+                (stack.getLongValue("ts") > 0 && stack.getLongValue("ts") <= ArknightsApplication.getTimestamp()))
+            return rejectedItem("道具已过期或数量不足");
+        JSONArray phases = processArray.charDef(id).getJSONArray("phases");
+        int phase = op.getIntValue("evolvePhase");
+        switch (action) {
+            case "evolveCharUseItem" -> {
+                if (phase >= 2 || phases.size() < 3) return rejectedItem("无法使用精二邀请函");
+                op.put("evolvePhase", 2);
+                op.put("level", 1);
+                op.put("exp", 0);
+                processArray.applyEvolveSkin(op, id, 2);
+                processArray.unlockSkillsForPhase(op, id, 2);
+                OperatorDefaults.selectSkill(processArray.activeCharData(op));
+                processArray.setEquipHidden(op, false);
+                processArray.ensureDefaultCurrentEquip(op, id, 2);
             }
-        } catch (Exception e) {
-            ArknightsApplication.LOGGER.warn("[charBuild] 取 {} 精{} 等级上限失败: {}", charId, phase, e.toString());
+            case "upgradeCharLevelMaxUseItem" -> {
+                if (phase != 2 || phases.size() < 3) return rejectedItem("请先提升到精英二");
+                int max = phases.getJSONObject(phase).getIntValue("maxLevel");
+                if (op.getIntValue("level") >= max) return rejectedItem("干员已满级");
+                op.put("level", max);
+                op.put("exp", 0);
+            }
+            case "upgradeSpecializedSkillUseItem" -> {
+                JSONArray skills = processArray.activeCharData(op).getJSONArray("skills");
+                if (phase < 2 || op.getIntValue("mainSkillLvl") != 7 ||
+                        !(body.get("skillIndex") instanceof Integer index) || index < 0 || skills == null || index >= skills.size())
+                    return rejectedItem("请核对所选技能，需精英二且技能等级为 7");
+                JSONObject skill = skills.getJSONObject(index);
+                if (skill.getIntValue("unlock") != 1 || skill.getIntValue("specializeLevel") >= 3 ||
+                        processArray.inTraining(user, inst)) return rejectedItem("技能未解锁、已专三或干员正在训练");
+                skill.put("specializeLevel", 3);
+                skill.put("completeUpgradeTime", -1);
+            }
         }
-        // 兜底：按精英阶段取最常见的上限
-        return phase >= 2 ? 90 : (phase == 1 ? 80 : 50);
+        stack.put("count", stack.getIntValue("count") - 1);
+        JSONObject changed = new JSONObject(true);
+        JSONObject used = new JSONObject(true);
+        used.put(stackId, stack);
+        JSONObject consumable = new JSONObject(true);
+        consumable.put(itemId, used);
+        changed.put("consumable", consumable);
+        JSONObject troop = new JSONObject(true);
+        JSONObject chars = new JSONObject(true);
+        chars.put(inst, op);
+        troop.put("chars", chars);
+        changed.put("troop", troop);
+        JSONObject delta = new JSONObject(true);
+        delta.put("modified", changed);
+        delta.put("deleted", new JSONObject(true));
+        JSONObject result = new JSONObject(true);
+        result.put("playerDataDelta", delta);
+        result.put("result", 0);
+        return result;
     }
 
     @PostMapping(

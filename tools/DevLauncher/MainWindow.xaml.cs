@@ -42,8 +42,9 @@ public partial class MainWindow : Window
         var grantsApi = new GrantClient(files, host);
         foreach (FrameworkElement page in Pages.Children)
         {
+            if (page is OperatorPage roster) roster.Initialize(grantsApi);
             if (page is GrantPage grants) grants.Initialize(grantsApi, () => operation == null);
-            var tab = new RadioButton { Content = page.Tag, Tag = page, MinWidth = 86, IsChecked = page.Visibility == Visibility.Visible };
+            var tab = new RadioButton { Content = page.Tag, Tag = page, MinWidth = 74, IsChecked = page.Visibility == Visibility.Visible };
             tab.Click += async (_, _) => await ShowPage(page);
             Navigation.Children.Add(tab);
         }
@@ -83,6 +84,7 @@ public partial class MainWindow : Window
         CurrentPage.Visibility = Visibility.Collapsed;
         next.Visibility = Visibility.Visible;
         if (next is GrantPage page) await page.Refresh();
+        if (next is OperatorPage roster) await roster.Refresh();
     }
 
     void Log(string message)
@@ -135,7 +137,7 @@ public partial class MainWindow : Window
     void RefreshState()
     {
         bool idle = operation == null;
-        Navigation.IsEnabled = idle && !(CurrentPage is GrantPage { Busy: true });
+        Navigation.IsEnabled = idle && CurrentPage is not (GrantPage { Busy: true } or OperatorPage { Busy: true });
         if (idle) host.Reap();
         bool running = host.Running;
         Versions.IsEnabled = AutoDb.IsEnabled = idle;
@@ -221,7 +223,7 @@ public partial class MainWindow : Window
     async void OnClosing(object? sender, CancelEventArgs e)
     {
         if (closing) return;
-        if (operation != null || CurrentPage is GrantPage { Sending: true }) { e.Cancel = true; Log("请等当前操作结束后再关闭窗口。"); return; }
+        if (operation != null || CurrentPage is GrantPage { Sending: true } or OperatorPage { Busy: true }) { e.Cancel = true; Log("请等当前操作结束后再关闭窗口。"); return; }
         SaveSettings();
         if (!host.Running && !host.OwnDb) return;
         e.Cancel = true;

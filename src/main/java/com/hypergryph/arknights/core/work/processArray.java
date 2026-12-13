@@ -230,6 +230,18 @@ public class processArray {
         }
     }
 
+    public static boolean inTraining(JSONObject user, String inst) {
+        JSONObject base = user.getJSONObject("building");
+        JSONObject rooms = base == null ? null : base.getJSONObject("rooms");
+        JSONObject training = rooms == null ? null : rooms.getJSONObject("TRAINING");
+        if (training != null) for (String key : training.keySet()) {
+            JSONObject trainee = training.getJSONObject(key).getJSONObject("trainee");
+            if (trainee != null && trainee.getIntValue("state") == 1 && inst.equals(trainee.getString("charInstId")))
+                return true;
+        }
+        return false;
+    }
+
     public static JSONObject activeCharData(JSONObject charData) {
         if (charData == null) {
             return null;

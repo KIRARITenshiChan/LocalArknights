@@ -27,6 +27,10 @@ final class Rewards {
             "RETRO_COIN", "retro.coin", "CRS_SHOP_COIN", "crisis.shop.coin",
             "CRS_SHOP_COIN_V2", "crisisV2.shop.coin", "AP_BASE", "building.status.labor.value");
 
+    static boolean training(String type) {
+        return type != null && type.matches("VOUCHER_(ELITE_II|SKILL_SPECIALLEVELMAX|LEVELMAX)_[456]");
+    }
+
     record Reward(String id, String name, String type, String category, int limit) {}
     record Change(JSONArray items, Set<String> paths) {}
 
@@ -35,6 +39,7 @@ final class Rewards {
         JSONObject def = ArknightsApplication.itemTable.getJSONObject(id);
         if (def != null) {
             String type = def.getString("itemType");
+            if (training(type)) return new Reward(id, def.getString("name"), type, "养成", 10_000);
             if (SPECIAL.containsKey(type) || STATUS.containsKey(type) || "DIAMOND".equals(type) || INVENTORY.contains(type)) {
                 String category = INVENTORY.contains(type) && !RESOURCES.contains(type) && !RESOURCES.contains(id) ? "材料" : "资源";
                 if (id.startsWith("p_char_")) category = "信物";
@@ -110,7 +115,10 @@ final class Rewards {
             paths.add("dexNav.character." + id);
             return new Change(items, paths);
         }
-        if (SPECIAL.containsKey(type)) {
+        if (training(type)) {
+            BundleCatalog.addVoucher(user, id, count);
+            paths.add("consumable." + id);
+        } else if (SPECIAL.containsKey(type)) {
             String path = SPECIAL.get(type);
             String[] parts = path.split("\\.");
             JSONObject parent = user;
