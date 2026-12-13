@@ -732,7 +732,7 @@ public class charBuild {
         return result;
     }
 
-    private static JSONObject rejectedItem(String reason) {
+    private static JSONObject rejectedChange(String reason) {
         JSONObject result = new JSONObject(true);
         result.put("result", 1);
         result.put("error", reason);
@@ -745,7 +745,7 @@ public class charBuild {
         String itemId = body.getString("itemId");
         JSONObject item = itemId == null ? null : ArknightsApplication.itemTable.getJSONObject(itemId);
         JSONObject op = user.getJSONObject("troop").getJSONObject("chars").getJSONObject(inst);
-        if (op == null || item == null || stackId == null) return rejectedItem("请核对干员和道具编号");
+        if (op == null || item == null || stackId == null) return rejectedChange("请核对干员和道具编号");
         String type = switch (action) {
             case "evolveCharUseItem" -> "VOUCHER_ELITE_II_";
             case "upgradeCharLevelMaxUseItem" -> "VOUCHER_LEVELMAX_";
@@ -754,18 +754,18 @@ public class charBuild {
         };
         String id = op.getString("charId");
         if (!(type + (getCharRarity(id) + 1)).equals(item.getString("itemType")))
-            return rejectedItem("道具类型或星级不匹配");
+            return rejectedChange("道具类型或星级不匹配");
         JSONObject bag = user.getJSONObject("consumable");
         JSONObject stacks = bag == null ? null : bag.getJSONObject(itemId);
         JSONObject stack = stacks == null ? null : stacks.getJSONObject(stackId);
         if (stack == null || stack.getIntValue("count") <= 0 ||
                 (stack.getLongValue("ts") > 0 && stack.getLongValue("ts") <= ArknightsApplication.getTimestamp()))
-            return rejectedItem("道具已过期或数量不足");
+            return rejectedChange("道具已过期或数量不足");
         JSONArray phases = processArray.charDef(id).getJSONArray("phases");
         int phase = op.getIntValue("evolvePhase");
         switch (action) {
             case "evolveCharUseItem" -> {
-                if (phase >= 2 || phases.size() < 3) return rejectedItem("无法使用精二邀请函");
+                if (phase >= 2 || phases.size() < 3) return rejectedChange("无法使用精二邀请函");
                 op.put("evolvePhase", 2);
                 op.put("level", 1);
                 op.put("exp", 0);
@@ -776,9 +776,9 @@ public class charBuild {
                 processArray.ensureDefaultCurrentEquip(op, id, 2);
             }
             case "upgradeCharLevelMaxUseItem" -> {
-                if (phase != 2 || phases.size() < 3) return rejectedItem("请先提升到精英二");
+                if (phase != 2 || phases.size() < 3) return rejectedChange("请先提升到精英二");
                 int max = phases.getJSONObject(phase).getIntValue("maxLevel");
-                if (op.getIntValue("level") >= max) return rejectedItem("干员已满级");
+                if (op.getIntValue("level") >= max) return rejectedChange("干员已满级");
                 op.put("level", max);
                 op.put("exp", 0);
             }
@@ -786,10 +786,10 @@ public class charBuild {
                 JSONArray skills = processArray.activeCharData(op).getJSONArray("skills");
                 if (phase < 2 || op.getIntValue("mainSkillLvl") != 7 ||
                         !(body.get("skillIndex") instanceof Integer index) || index < 0 || skills == null || index >= skills.size())
-                    return rejectedItem("请核对所选技能，需精英二且技能等级为 7");
+                    return rejectedChange("请核对所选技能，需精英二且技能等级为 7");
                 JSONObject skill = skills.getJSONObject(index);
                 if (skill.getIntValue("unlock") != 1 || skill.getIntValue("specializeLevel") >= 3 ||
-                        processArray.inTraining(user, inst)) return rejectedItem("技能未解锁、已专三或干员正在训练");
+                        processArray.inTraining(user, inst)) return rejectedChange("技能未解锁、已专三或干员正在训练");
                 skill.put("specializeLevel", 3);
                 skill.put("completeUpgradeTime", -1);
             }
@@ -1246,150 +1246,86 @@ public class charBuild {
         return null;
     }
 
-    @PostMapping(
-            value = {"/addonStory/unlock"},
-            produces = {"application/json;charset=UTF-8"}
-    )
-    public JSONObject addonStoryUnlock(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /charBuild/addonStory/unlock");
-        String charId = JsonBody.getString("charId");
-        String storyId = JsonBody.getString("storyId");
-        List<Account> Accounts = userDao.queryAccountBySecret(secret);
-        if (Accounts.size() != 1) {
-            JSONObject result = new JSONObject(true);
-            result.put("result", 2);
-            result.put("error", "无法查询到此账户");
-            return result;
-        } else {
-            Long uid = ((Account)Accounts.get(0)).getUid();
-            JSONObject UserSyncData;
-            if (((Account)Accounts.get(0)).getBan() == 1L) {
-                response.setStatus(500);
-                UserSyncData = new JSONObject(true);
-                UserSyncData.put("statusCode", 403);
-                UserSyncData.put("error", "Bad Request");
-                UserSyncData.put("message", "error");
-                return UserSyncData;
-            } else {
-                UserSyncData = JSONObject.parseObject(((Account)Accounts.get(0)).getUser());
-                JSONObject story = new JSONObject(true);
-                story.put("fts", (new Date()).getTime() / 1000L);
-                story.put("rts", (new Date()).getTime() / 1000L);
-                JSONObject addon = UserSyncData.getJSONObject("troop").getJSONObject("addon");
-                JSONObject char_data = new JSONObject(true);
-                JSONObject story_1;
-                if (addon.containsKey(charId)) {
-                    if (addon.getJSONObject(charId).containsKey("story")) {
-                        addon.getJSONObject(charId).getJSONObject("story").put(storyId, story);
-                        UserSyncData.getJSONObject("troop").put("addon", addon);
-                    } else {
-                        story_1 = new JSONObject(true);
-                        story_1.put(storyId, story);
-                        char_data = addon.getJSONObject(charId);
-                        char_data.put("story", story_1);
-                        addon.put(charId, char_data);
-                        UserSyncData.getJSONObject("troop").put("addon", addon);
-                    }
-                } else {
-                    story_1 = new JSONObject(true);
-                    story_1.put(storyId, story);
-                    char_data.put("story", story_1);
-                    addon.put(charId, char_data);
-                    UserSyncData.getJSONObject("troop").put("addon", addon);
-                }
-
-                userDao.setUserData(uid, UserSyncData);
-                story_1 = new JSONObject(true);
-                JSONObject playerDataDelta = new JSONObject(true);
-                JSONObject modified = new JSONObject(true);
-                JSONObject troop = new JSONObject(true);
-                troop.put("addon", addon);
-                modified.put("troop", troop);
-                playerDataDelta.put("modified", modified);
-                story_1.put("playerDataDelta", playerDataDelta);
-                return story_1;
-            }
-        }
+    @PostMapping(value = "/addonStory/unlock", produces = "application/json;charset=UTF-8")
+    public JSONObject addonStoryUnlock(@RequestHeader(value = "secret", required = false) String secret,
+                                       @RequestBody JSONObject body, HttpServletResponse response) {
+        return saveAddon(secret, body.getString("charId"), body.getString("storyId"), false, response);
     }
 
-    @PostMapping(
-            value = {"/addonStage/battleStart"},
-            produces = {"application/json;charset=UTF-8"}
-    )
-    public JSONObject addonStageBattleStart(@RequestHeader(value = "secret", required = false)String secret,@RequestBody JSONObject JsonBody, HttpServletResponse response, HttpServletRequest request) {
-        String clientIp = ArknightsApplication.getIpAddr(request);
-        ArknightsApplication.LOGGER.info("[/" + clientIp + "] /charBuild/addonStage/battleStart");
-        String charId = JsonBody.getString("charId");
-        String stageId = JsonBody.getString("stageId");
-        List<Account> Accounts = userDao.queryAccountBySecret(secret);
-        if (Accounts.size() != 1) {
-            JSONObject result = new JSONObject(true);
-            result.put("result", 2);
-            result.put("error", "无法查询到此账户");
-            return result;
-        } else {
-            Long uid = ((Account)Accounts.get(0)).getUid();
-            JSONObject UserSyncData;
-            if (((Account)Accounts.get(0)).getBan() == 1L) {
-                response.setStatus(500);
-                UserSyncData = new JSONObject(true);
-                UserSyncData.put("statusCode", 403);
-                UserSyncData.put("error", "Bad Request");
-                UserSyncData.put("message", "error");
-                return UserSyncData;
-            } else {
-                UserSyncData = JSONObject.parseObject(((Account)Accounts.get(0)).getUser());
-                JSONObject story = new JSONObject(true);
-                story.put("fts", -1);
-                story.put("rts", -1);
-                story.put("startTime", (Object)null);
-                story.put("startTimes", 0);
-                story.put("state", 0);
-                JSONObject addon = UserSyncData.getJSONObject("troop").getJSONObject("addon");
-                JSONObject char_data = new JSONObject(true);
-                JSONObject result;
-                if (!UserSyncData.getJSONObject("troop").getJSONObject("addon").containsKey(charId)) {
-                    result = new JSONObject(true);
-                    result.put(stageId, story);
-                    char_data.put("stage", result);
-                    UserSyncData.getJSONObject("troop").getJSONObject("addon").put(charId, char_data);
-                    UserSyncData.getJSONObject("troop").put("addon", addon);
-                }
+    @PostMapping(value = "/addonStage/battleStart", produces = "application/json;charset=UTF-8")
+    public JSONObject addonStageBattleStart(@RequestHeader(value = "secret", required = false) String secret,
+                                            @RequestBody JSONObject body, HttpServletResponse response) {
+        return saveAddon(secret, body.getString("charId"), body.getString("stageId"), true, response);
+    }
 
-                if (!UserSyncData.getJSONObject("troop").getJSONObject("addon").getJSONObject(charId).containsKey("stage")) {
-                    result = new JSONObject(true);
-                    result.put(stageId, story);
-                    char_data.put("stage", result);
-                    UserSyncData.getJSONObject("troop").getJSONObject("addon").put(charId, char_data);
-                    UserSyncData.getJSONObject("troop").put("addon", addon);
-                }
+    // 新档与部分旧档没有 troop.addon。逐层补空节点，保留密录和悖论模拟的其他进度。
+    private static JSONObject addonChild(JSONObject parent, String key) {
+        Object value = parent.computeIfAbsent(key, k -> new JSONObject(true));
+        if (value instanceof JSONObject child) return child;
+        throw new IllegalArgumentException("干员附加进度格式异常");
+    }
 
-                if (!UserSyncData.getJSONObject("troop").getJSONObject("addon").getJSONObject(charId).getJSONObject("stage").containsKey(stageId)) {
-                    result = new JSONObject(true);
-                    result.put(stageId, story);
-                    char_data.put("stage", result);
-                    UserSyncData.getJSONObject("troop").getJSONObject("addon").put(charId, char_data);
-                    UserSyncData.getJSONObject("troop").put("addon", addon);
-                }
-
-                if (UserSyncData.getJSONObject("troop").getJSONObject("addon").getJSONObject(charId).getJSONObject("stage").getJSONObject(stageId).getIntValue("state") != 3) {
-                    UserSyncData.getJSONObject("troop").getJSONObject("addon").getJSONObject(charId).getJSONObject("stage").getJSONObject(stageId).put("state", 1);
-                }
-
-                userDao.setUserData(uid, UserSyncData);
-                result = new JSONObject(true);
-                JSONObject playerDataDelta = new JSONObject(true);
-                JSONObject modified = new JSONObject(true);
-                JSONObject troop = new JSONObject(true);
-                troop.put("addon", addon);
-                modified.put("troop", troop);
-                playerDataDelta.put("modified", modified);
-                result.put("playerDataDelta", playerDataDelta);
-                result.put("battleId", charId + "&" + stageId);
-                return result;
-            }
+    private static JSONObject saveAddon(String secret, String charId, String id, boolean battle,
+                                        HttpServletResponse response) {
+        List<Account> accounts = userDao.queryAccountBySecret(secret);
+        if (accounts.size() != 1) {
+            JSONObject error = new JSONObject(true);
+            error.put("result", 2);
+            error.put("error", "无法查询到此账户");
+            return error;
         }
+        Account account = accounts.get(0);
+        if (account.getBan() == 1L) {
+            response.setStatus(500);
+            JSONObject error = new JSONObject(true);
+            error.put("statusCode", 403);
+            error.put("error", "Bad Request");
+            error.put("message", "error");
+            return error;
+        }
+        if (charId == null || charId.isBlank() || id == null || id.isBlank())
+            return rejectedChange("缺少干员、密录或关卡编号");
+
+        JSONObject user = JSONObject.parseObject(account.getUser());
+        if (user == null || !(user.get("troop") instanceof JSONObject troop))
+            return rejectedChange("缺少干员数据");
+        JSONObject operator;
+        JSONObject entry;
+        try {
+            operator = addonChild(addonChild(troop, "addon"), charId);
+            entry = addonChild(addonChild(operator, battle ? "stage" : "story"), id);
+        } catch (IllegalArgumentException ex) {
+            return rejectedChange(ex.getMessage());
+        }
+
+        if (battle && entry.getIntValue("state") != 3) {
+            entry.putIfAbsent("fts", -1);
+            entry.putIfAbsent("rts", -1);
+            entry.putIfAbsent("startTime", null);
+            entry.putIfAbsent("startTimes", 0);
+            entry.put("state", 1);
+            userDao.setUserData(account.getUid(), user);
+        } else if (!battle && entry.getLongValue("fts") <= 0) {
+            // 重试解锁时保留原始时间和已有的阅读进度。
+            long now = System.currentTimeMillis() / 1000L;
+            entry.put("fts", now);
+            if (entry.getLongValue("rts") <= 0) entry.put("rts", now);
+            userDao.setUserData(account.getUid(), user);
+        }
+
+        JSONObject result = new JSONObject(true);
+        JSONObject delta = new JSONObject(true);
+        JSONObject modified = new JSONObject(true);
+        JSONObject troopDelta = new JSONObject(true);
+        JSONObject addon = new JSONObject(true);
+        addon.put(charId, operator);
+        troopDelta.put("addon", addon);
+        modified.put("troop", troopDelta);
+        delta.put("modified", modified);
+        delta.put("deleted", new JSONObject(true));
+        result.put("playerDataDelta", delta);
+        if (battle) result.put("battleId", charId + "&" + id);
+        return result;
     }
 
     @PostMapping(
